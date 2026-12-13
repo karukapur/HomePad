@@ -107,3 +107,28 @@ enum ServerIdentity {
         return item as! SecIdentity
     }
 }
+
+#if DEBUG
+extension Credentials {
+    /// Isolated fixture only. Never query the production service names.
+    static func checkStorage() throws {
+        let id = "HomePad.fixture." + UUID().uuidString
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: id, kSecAttrAccount as String: "admin"]
+        defer { SecItemDelete(query as CFDictionary) }
+        let initial = try secret(service: id)
+        guard initial.count == 32, try secret(service: id) == initial,
+              try secret(service: id, rotate: true) != initial else { throw CocoaError(.fileReadCorruptFile) }
+        var read = query
+        read[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(read as CFDictionary, &result) == errSecSuccess,
+              let attributes = result as? [String: Any],
+              attributes[kSecAttrAccessible as String] as? String == (kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String),
+              SecItemDelete(query as CFDictionary) == errSecSuccess,
+              SecItemCopyMatching(read as CFDictionary, &result) == errSecItemNotFound else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+    }
+}
+#endif

@@ -15,6 +15,18 @@ public enum DeviceChecks {
         }
         _ = try await db(#"{"action":"create"}"#)
         _ = try await db(#"{"action":"put","records":{"probe":"fixture"}}"#)
+        let sealed = directory.appendingPathComponent("check.sealed")
+        let bytes = try Data(contentsOf: sealed)
+        guard bytes.range(of: Data("fixture".utf8)) == nil else { throw Database.Failure.storage }
+        #if os(iOS)
+        let attributes = try FileManager.default.attributesOfItem(atPath: sealed.path)
+        guard attributes[.protectionKey] as? FileProtectionType == .complete else { throw Database.Failure.storage }
+        #endif
+        do {
+            _ = try await Database(directory).execute(Data(#"{"action":"list"}"#.utf8), name: "check",
+                                                       readOnly: true, secret: SymmetricKey(size: .bits256))
+            throw Database.Failure.storage
+        } catch CryptoKitError.authenticationFailure {}
         let snapshot = try await db(#"{"action":"backup"}"#)
         let backup = try JSONDecoder().decode([String: String].self, from: snapshot)
         _ = try await db(#"{"action":"delete","key":"probe"}"#)

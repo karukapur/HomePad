@@ -231,6 +231,8 @@ struct ControlPanel: View {
         .task {
             if CommandLine.arguments.contains("--check-native-services") {
                 do {
+                    try Credentials.checkStorage()
+                    print("HomePad Keychain accessibility, rotation and deletion passed")
                     message = try await DeviceChecks.run()
                     print("HomePad checks · " + message)
                 } catch {

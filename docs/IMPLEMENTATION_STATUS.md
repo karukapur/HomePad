@@ -28,3 +28,5 @@ MLX follow-up supersedes the earlier engine screening. Optional isolated iOS 17+
 Security and device update. Physical camera/Vision, HTTPS trust rejection and explicit certificate trust, worker routing and grant revocation results in COMPATIBILITY_MATRIX and SECURITY_ARCHITECTURE. Same endpoint password changes now replace the listener and revoke grants. Connection deadlines are cancelled on close. Regression includes real short-duration expiry, default untrusted TLS rejection, password rotation, 17 host tests passed. Remaining physical checks include denial, front camera, interruptions, extended stability, Tailscale over separate connections and two iPads.
 
 Opt-in HTTPS soak added. Short host trial passed 28 pressure/restart cycles and 560 predictions. BENCHMARKS includes commands and limitations. Physical Wi-Fi roaming, power, sleep, multi-hour heap stability and thermal throttling still need dedicated tests.
+
+Physical Keychain and SQLite checks passed in the signed DEBUG harness. See SECURITY_ARCHITECTURE. No user's stored secrets were inspected. Verify lock/unlock behavior and restore across process restarts separately.
