@@ -71,6 +71,8 @@ final class WebsiteTests: XCTestCase {
         let listing = try await api("",200)
         XCTAssertTrue(listing.contains("404"))
         XCTAssertFalse(listing.contains("do-not-log"))
+        XCTAssertFalse(listing.contains("profile/view"))
+        XCTAssertFalse(listing.contains("private.txt"))
         try await api("/stop?id=one")
         XCTAssertEqual(dashboard.runningSites,1)
         try await visit(port+1,"")

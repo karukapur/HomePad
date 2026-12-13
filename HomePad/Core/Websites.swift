@@ -148,8 +148,7 @@ extension Listener {
         await http.appendRoute("*") { [weak self] request in
             let response = try await Website.response(request, at: folder, endpoint: endpoint, spa: site.spa)
             let method = request.method == .HEAD ? "HEAD" : request.method == .GET ? "GET" : "Other"
-            let path = String(request.target.path().prefix(120))
-            await self?.log(id, "\(method) \(path) · \(response.statusCode.code)")
+            await self?.log(id, "\(method) · \(response.statusCode.code)")
             return response
         }
         guard listeners[id] === run else { throw CancellationError() }

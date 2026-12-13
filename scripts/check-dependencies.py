@@ -8,6 +8,10 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 revisions = {p["identity"]: p["state"]["revision"] for p in json.loads((root / "Package.resolved").read_text())["pins"]}
 revisions.update(llama="4a32c88fe947583bd873da67a441138944e690a8", homedroid="122e8da16694f19eadca675f9478f63242351218", citadel="ae8562f895de06ccb86fdb1cbb65fd99c8976e12")
+revisions.update({pin["identity"]: pin["state"]["revision"] for pin in json.loads((root / "scripts/MLX.resolved").read_text())["pins"] if pin["identity"] not in revisions})
+revisions.update(linuxrunner="f97a5264a55344002222c26d5fa8732aac3c6f6c",
+                 mlx="cfc675e9e59cb6ee29a647cf8fe87ef844eff879",
+                 mlx_c="663004b70284a9b0dae055bd7e6391224446d7d9")
 if not all(re.fullmatch("[0-9a-f]{40}", commit) for commit in revisions.values()):
     sys.exit("Invalid public revision")
 queries = [{"commit": commit} for commit in revisions.values()]
