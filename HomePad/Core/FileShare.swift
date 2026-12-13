@@ -117,3 +117,57 @@ actor FileShare {
         guard renameatx_np(staging, temporary, fd, name, UInt32(RENAME_EXCL)) == 0 else { throw FileIssue.conflict }
     }
 }
+
+extension FileShare {
+    func permitsDeployment(_ request: HTTPRequest) -> Bool {
+        guard available, !readOnly, let code = request.headers[HTTPHeader("X-HomePad-Key")],
+              code.utf8.count <= 64 else { return false }
+        return SHA256.hash(data: Data(code.utf8)) == key
+    }
+
+    // Serialize with NAS writes. Copy only known public asset types, never
+    // follow links or expose the original mutable folder to the site listener.
+    func snapshot(_ path: String, to destination: URL) throws -> (Int, Int) {
+        guard available, !readOnly, !uploading else { throw FileIssue.conflict }
+        guard !path.isEmpty else { throw FileIssue.invalid }
+        _ = try store.folder(path)
+        _ = try store.read(path + "/index.html")
+        var pending = [(path, destination)]
+        var count = 0
+        var visited = 0
+        var bytes = 0
+        while let (folder, output) = pending.popLast() {
+            for entry in try store.list(folder) {
+                try Task.checkCancellation()
+                visited += 1
+                guard visited <= 2000 else { throw FileIssue.oversized }
+                let source = folder + "/" + entry.name
+                let target = output.appendingPathComponent(entry.name)
+                if entry.dir {
+                    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+                    pending.append((source, target))
+                    continue
+                }
+                guard Website.types[target.pathExtension.lowercased()] != nil else { continue }
+                let (input, size, _) = try store.read(source)
+                guard size <= 256 * 1024 * 1024 - bytes else { throw FileIssue.oversized }
+                guard try store.free() >= size + FileStore.reserve else { throw FileIssue.capacity }
+                guard FileManager.default.createFile(atPath: target.path, contents: nil) else { throw FileIssue.unavailable }
+                let writer = try FileHandle(forWritingTo: target)
+                var remaining = size
+                while remaining > 0 {
+                    try Task.checkCancellation()
+                    guard let chunk = try input.read(upToCount: min(65536, remaining)), !chunk.isEmpty else {
+                        throw FileIssue.unavailable
+                    }
+                    try writer.write(contentsOf: chunk)
+                    remaining -= chunk.count
+                }
+                try writer.close()
+                count += 1
+                bytes += size
+            }
+        }
+        return (count, bytes)
+    }
+}

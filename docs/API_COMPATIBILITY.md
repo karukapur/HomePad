@@ -6,11 +6,11 @@ All routes require Basic with username admin. Use the exact IP and port shown. N
 |---|---|
 |/|Bundled dashboard HTML|
 |/api/status|model, system, battery percent and charging when known, thermal, optional storageFreeMb (MiB), ips, running, uptime in seconds since listener start, metrics.cores|
-|/api/services|Array of id, name and state for the running dashboard|
+|/api/services|Array of id, name and state for the dashboard and configured sites|
 |/api/overview|Homedroid status and services envelope plus logs|
 |/api/logs|Newest first, at most 80 timestamped event strings|
 
-Homedroid's login, bearer tokens, settings writes, modules, deploys, per-process restarts, diagnostics downloads, Android file routes, pairing and Android-specific telemetry are absent. Theme selection is browser-local. No compatibility claim for the desktop protocol.
+Homedroid's login, bearer tokens, settings writes, modules, Android build jobs, per-process restarts, diagnostics downloads, Android file routes, pairing and Android-specific telemetry are absent. Theme selection is browser-local. No compatibility claim for the desktop protocol.
 
 ## Personal NAS extension
 
@@ -27,3 +27,18 @@ Basic authentication remains mandatory. Under /api/files/ send X-HomePad-Key wit
 |POST delete?path=images|Requires X-HomePad-Confirm set to delete. Empty directories or individual files only|
 
 Changes return 204. Disabled sharing returns 423. Invalid permissions return 403. Conflicts return 409. Excessive size or item count returns 413. Storage reserve failures return 507. Android multi-root, zip, recursive delete, archive extraction and remote fetch are absent.
+
+## Static deployments
+
+Dashboard GET /api/deploys returns the id, port, spa flag, state, asset count, bytes and latest 40 in-memory events for each site. This reuses the Homedroid listing path with a reduced schema. All mutations require Basic, a writable HomePad Files code in X-HomePad-Key and an exact dashboard Origin. Send POST without a body. Encode each parameter with encodeURIComponent.
+
+|Endpoint|Effect|
+|---|---|
+|/api/deploys/publish?id=hello&port=8080&path=hello-ipad&spa=0|Create or replace a stopped deployment from a non-root NAS folder. Set spa=1 for extensionless fallback.|
+|/api/deploys/start?id=hello|Bind a private Wi-Fi port. Site visitors require no login.|
+|/api/deploys/stop?id=hello|Stop the specified site only.|
+|/api/deploys/remove?id=hello|Delete a stopped deployment with X-HomePad-Confirm set to remove. Preserve NAS source.|
+
+On success mutations return 204. Invalid settings return 400. Access denied returns 403. Missing index or source returns 404. Busy listeners, duplicate ports, concurrent changes and site count limits return 409. Snapshot size limits return 413. Insufficient free space returns 507.
+
+Separate site listeners support GET and HEAD only. Directory URLs use index.html. Optional single-page fallback applies to extensionless missing paths. No directory listings, executable server code, HTTP range support, arbitrary proxy routes or dashboard handlers on site ports.

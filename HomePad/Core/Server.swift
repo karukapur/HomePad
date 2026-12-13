@@ -42,7 +42,26 @@ public struct Listener: Equatable {
     private var worker: Task<Void, Never>?
     private var generation = 0
     public var uptime: Int { active == nil ? 0 : Int(ProcessInfo.processInfo.systemUptime - started) }
-    public init() {}
+    private let sites: Websites
+    public convenience init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        self.init(siteDirectory: base.appendingPathComponent("HomePad Websites", isDirectory: true))
+    }
+
+    init(siteDirectory: URL) {
+        sites = Websites(base: siteDirectory)
+        sites.onRunningChange = { [weak self] count in self?.runningSites = count }
+    }
+
+    @Published public private(set) var runningSites = 0
+    public func stopWebsites() async {
+        await sites.stopAll()
+    }
+
+    private func deploy(_ request: HTTPRequest, ticket: Int) async -> HTTPResponse {
+        guard ticket == generation, let active else { return HTTPResponse(statusCode: .serviceUnavailable) }
+        return await sites.handle(request, dashboard: active, share: share)
+    }
 
     @Published public private(set) var fileCode: String?
     private var share: FileShare?
@@ -95,6 +114,7 @@ public struct Listener: Equatable {
         server = nil
         worker = nil
         previous?.cancel()
+        await stopWebsites()
         await disableFiles()
         await listener?.stop()
         await previous?.value
@@ -119,12 +139,13 @@ public struct Listener: Equatable {
         server = http
         await http.appendRoute("*") { [weak self] request in
             // Trust the socket peer only. Forwarding headers are client-controlled.
-            guard case let .ip4(peer, _) = request.remoteAddress,
-                  Listener(ip: peer, port: spec.port) != nil,
-                  request.headers[.host] == "\(spec.ip):\(spec.port)" else { return HTTPResponse(statusCode: .forbidden) }
+            guard spec.accepts(request) else { return HTTPResponse(statusCode: .forbidden) }
             let header = request.headers[.authorization] ?? ""
             guard header.utf8.count < 256, SHA256.hash(data: Data(header.utf8)) == digest else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
+            }
+            if request.path == "/api/deploys" || request.path.hasPrefix("/api/deploys/") {
+                return await self?.deploy(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
             }
             if request.path.hasPrefix("/api/files/") {
                 return await self?.files(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
@@ -142,6 +163,7 @@ public struct Listener: Equatable {
             if generation == ticket {
                 active = nil
                 server = nil
+                await stopWebsites()
                 await disableFiles()
                 record("Listener ended. Check Wi-Fi and port.")
             }
@@ -168,7 +190,7 @@ public struct Listener: Equatable {
             headers[.contentType] = "text/html; charset=utf-8"
             return HTTPResponse(statusCode: .ok, headers: headers, body: html)
         }
-        let services = [["name": name, "state": "running", "id": id]]
+        let services = [["name": name, "state": "running", "id": id]] + sites.services()
         let data: Any
         switch path {
         case "/api/status", "/api/overview":

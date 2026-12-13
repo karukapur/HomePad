@@ -27,3 +27,9 @@ GitHub showed November or December 2026 pushes for the projects below. Estimates
 |Storage|2–4 / 6|K/FileBrowser.kt relies on JVM FileRoot/Path. Reuse the root and entry model. Use Darwin descriptor-relative operations and Foundation instead of adding apple/swift-system (Apache 2) or porting JVM filesystem code. Apple's directory picker provides temporary security scope. External access limited to read-only local files.|
 |Streaming and authorization|2 / 10+|Pinned MIT FlyingFox body sequences with FileHandle adapter for already-open files, no path reopen. Extend existing Basic with short-lived iPad permission and single-use download links. Avoid ambient write cookies.|
 |WebDAV|5+ / 20+|Defer. swisspol/GCDWebServer (BSD per README) archived, its DAV listener would need independent access controls and filesystem adaptation. Isvvc/WebDAV-Swift is client-side. No protocol reimplementation.|
+
+## Static websites
+
+* Homedroid DeployCore.kt, DeployOps.kt, Deploys.kt and dashboard.html renderDeploys / depUploadPane (GPLv3) use id, runtime, port, build jobs, archives, Alpine and Caddy. Adapt deployment cards and id/port convention, reuse HomePad Files for folder upload and select only static assets. Estimated 2 days versus 5 for a separate deployment pipeline.
+* Use the pinned MIT FlyingFox FileHTTPHandler for conditional file responses and streaming behind a route adapter. DirectoryHTTPHandler lacks our index fallback policy. Vapor FileMiddleware (MIT) adds a second HTTP stack. Estimated 1 day integration versus 4+ for new file response handling. Use independent private IPv4 ports for browser origin isolation.
+* Foundation JSON and private snapshot directories, existing FileStore descriptor validation and file share authorization avoid another database or archive dependency. Estimated 1–2 days versus 4 for a separate storage layer.
