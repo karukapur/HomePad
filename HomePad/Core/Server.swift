@@ -86,6 +86,7 @@ public struct Listener: Equatable {
     }
 
     @Published public private(set) var fileCode: String?
+    private var fileMode = "Off"
     private var share: FileShare?
     private var expiry: Task<Void, Never>?
 
@@ -98,6 +99,7 @@ public struct Listener: Equatable {
     func enableFiles(store: FileStore, readOnly: Bool) {
         let code = Data(SymmetricKey(size: .bits128).withUnsafeBytes { Array($0.prefix(9)) }).base64EncodedString()
         share = FileShare(store: store, readOnly: readOnly, code: code)
+        fileMode = readOnly ? "Read only" : "Read and write"
         fileCode = code
         record("File sharing enabled for 30 minutes")
         expiry = Task { [weak self] in
@@ -110,6 +112,7 @@ public struct Listener: Equatable {
         expiry?.cancel()
         guard let previous = share else { return }
         share = nil
+        fileMode = "Off"
         fileCode = nil
         record("File sharing disabled")
         await previous.revoke()
@@ -235,7 +238,13 @@ public struct Listener: Equatable {
             status["ips"] = [active.ip]
             status["metrics"] = ["cores": ProcessInfo.processInfo.processorCount]
             if path == "/api/status" { data = status }
-            else { data = ["status": status, "services": services, "logs": logs] as [String: Any] }
+            else {
+                let capabilities: [String: Any] = [
+                    "files": fileMode, "sites": runningSites, "interval": scripts.interval,
+                    "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
+                ]
+                data = ["status": status, "services": services, "logs": logs, "catalogue": capabilities] as [String: Any]
+            }
         case "/api/services": data = services
         case "/api/logs": data = logs
         default: return HTTPResponse(statusCode: .notFound)

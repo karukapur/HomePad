@@ -9,3 +9,5 @@ The optional browser test uses unmodified [Playwright Core 1.56.1](https://githu
 ## Embedded runtime
 
 HomePad bundles the unmodified [MicroPython WebAssembly PyScript package 1.27.0](https://www.npmjs.com/package/@micropython/micropython-webassembly-pyscript/v/1.27.0) from [MicroPython](https://github.com/micropython/micropython/tree/v1.27.0/ports/webassembly). Copyright 2013–2025 Damien P. George and contributors. See the [MIT license](HomePad/Core/Runtime/MicroPython-LICENSE) and [Emscripten notices](HomePad/Core/Runtime/Emscripten-LICENSE) distributed alongside the runtime. HomePad supplies its own worker bootstrap and Swift adapter. The Scripts view uses the existing Homedroid terminal icon and theme tokens under GPL-3.0.
+
+The HomePad app catalogue adapts the pinned GPL-3.0 Homedroid apps.json identifiers and labels and dashboard.html module grid. HomePad replaces Android installers with local service links, capability filters and compatibility descriptions.

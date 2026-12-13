@@ -1137,6 +1137,16 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 #scriptHistory summary { padding:10px 0; cursor:pointer }
 #scriptError { color:var(--bad) }
 [data-view="scripts"] :is(button,select,input) { min-height:44px }
+.catalogueTools { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:24px }
+.catalogueTools input { flex:1 1 18rem; min-width:0 }
+.catalogueTools select { width:auto; max-width:100% }
+.catalogueTools > *, #modApps .btn { min-height:44px }
+#modApps h3 { margin:0 }
+#modApps article { min-width:0; overflow-wrap:anywhere }
+.scriptBar select { width:auto; max-width:100% }
+.scriptBar h2, #scriptLogin h2, #scriptLogin p, .scriptGrid h2, .scriptGrid h3 { margin:0 }
+#scriptLogin .row { flex-wrap:wrap }
+#scriptLogin input { width:min(100%, 20rem) }
 </style>
 </head>
 <body>
@@ -1226,6 +1236,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <a title="Overview" href="#overview" data-tab="overview"><svg class="i"><use href="#i-overview"/></svg><span class="nav-label">Overview</span></a>
       </div></div>
 <!-- Adapted 2026-12-13 from Homedroid, sudiptacmd and contributors, GPL-3.0 -->
+<div class="ng solo"><div class="ng-items"><a title="App catalogue" href="#catalogue" data-tab="catalogue"><svg class="i"><use href="#i-modules"/></svg><span class="nav-label">App catalogue</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a href="#files" data-tab="files"><svg class="i"><use href="#i-folder"/></svg><span class="nav-label">Files</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a title="Websites" href="#deploys" data-tab="deploys"><svg class="i"><use href="#i-deploy"/></svg><span class="nav-label">Websites</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a title="Scripts" href="#scripts" data-tab="scripts"><svg class="i"><use href="#i-terminal"/></svg><span class="nav-label">Scripts</span></a></div></div>
@@ -1241,6 +1252,19 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <div class="page-head"><div><h1>Overview</h1><div class="sub" id="ovSub"></div></div></div>
 <div class="stats" id="stats"></div>
 <h2>Services</h2><div class="card pad row" id="service"></div>
+</section>
+<section data-view="catalogue" hidden>
+  <div class="page-head"><div><h1>App catalogue</h1><div class="sub">Explore services and check what this iPad can run.</div></div></div>
+  <div class="catalogueTools">
+    <input type="search" id="catalogueSearch" placeholder="Search apps and capabilities" aria-label="Search apps and capabilities">
+    <select id="catalogueFilter" aria-label="Filter by capability">
+      <option value="supported">Supported on iPad</option><option value="all">All entries</option>
+      <option>Native</option><option>Embedded runtime</option><option>External integration</option>
+      <option>Emulated</option><option>Experimental</option><option>Unsupported</option>
+    </select>
+  </div>
+  <div class="section-head"><h2 id="catalogueCount" role="status">Checking services…</h2></div>
+  <div class="grid" id="modApps"></div>
 </section>
 <section data-view="deploys" hidden>
   <div class="page-head"><div><h1>Websites</h1><div class="sub">Serve static sites from this iPad on your private network.</div></div>
@@ -1366,7 +1390,7 @@ function menu(open) {
 $('#navToggle').onclick = () => menu(true);
 $('#navClose').onclick = $('#navBackdrop').onclick = () => menu(false);
 function navigate() {
-  const tab = location.hash === '#scripts' ? 'scripts' : location.hash === '#deploys' ? 'deploys' : location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
+  const tab = location.hash === '#catalogue' ? 'catalogue' : location.hash === '#scripts' ? 'scripts' : location.hash === '#deploys' ? 'deploys' : location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
@@ -1374,7 +1398,54 @@ function navigate() {
 }
 $('.nav').onclick = () => menu(false);
 window.onhashchange = navigate;
+// Homedroid apps.json metadata only. No upstream package commands or external assets.
+const upstreamApps = [["jellyfin", "Jellyfin"], ["audiobookshelf", "Audiobookshelf"], ["qbittorrent", "qBittorrent"], ["aria2", "aria2"], ["prowlarr", "Prowlarr"], ["radarr", "Radarr"], ["sonarr", "Sonarr"], ["seerr", "Jellyseerr (Seerr)"], ["homeassistant", "Home Assistant"], ["mosquitto", "Eclipse Mosquitto"], ["immich", "Immich"], ["adguard", "AdGuard Home"], ["stalwart", "Mail server (Stalwart)"], ["syncthing", "Syncthing"], ["vaultwarden", "Vaultwarden"], ["minecraft", "Minecraft (Paper)"], ["filex", "filex"], ["n8n", "n8n"], ["romm", "Romm"], ["fireshare", "Fireshare"], ["opentubex-sync", "OpenTubeX Sync"]];
+let catalogueState = null;
+function catalogueEntries(state) {
+  const files = state.files;
+  return [
+    ['Personal NAS','Native','Browse, upload and download files. Choose the shared folder on iPad.', 'files',files,'folder'],
+    ['Static websites','Native','Deploy a copy from writable HomePad Files. View and manage site listeners.', 'deploys',
+      state.sites+' running · '+(files==='Read and write'?'Deployment enabled':'Share HomePad Files to deploy'),'deploy'],
+    ['MicroPython','Embedded runtime','Run Python with a fresh snapshot of iPad readings.', 'scripts',state.scripts,'terminal'],
+    ['Device commands','Native','Check storage, system information and server uptime.', 'scripts',state.scripts,'terminal'],
+    ['Scheduled runs','Native','Repeat a command or script while HomePad stays open.', 'scripts',
+      state.interval?'Every '+state.interval+' min':state.scripts==='Off'?'Off':'No schedule','terminal'],
+    ['Tailscale','External integration','Requires a separate VPN app. HomePad supports local Wi-Fi only.'],
+    ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
+    ['Local language models','Experimental','Under evaluation. No model or inference engine is installed.'],
+    ['SSH and SFTP','Unsupported','No SSH server is bundled. Use Files for local transfers.'],
+    ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
+    ...upstreamApps.map(([id,name])=>[name,'Unsupported','The Homedroid package for '+id+' needs an Android or Linux runtime.'])
+  ];
+}
+function drawCatalogue() {
+  const grid = $('#modApps');
+  if (!catalogueState) {
+    grid.replaceChildren();
+    $('#catalogueCount').textContent = 'Service status unavailable';
+    return;
+  }
+  const filter = $('#catalogueFilter').value;
+  const query = $('#catalogueSearch').value.trim().toLowerCase();
+  const entries = catalogueEntries(catalogueState).filter(([name,type,description,route]) =>
+    (filter==='supported' ? !!route : filter==='all' || type===filter) &&
+    [name,type,description].join(' ').toLowerCase().includes(query));
+  $('#catalogueCount').textContent = entries.length ? entries.length+' '+(entries.length===1?'result':'results') : 'No matches. Try a different search or filter.';
+  grid.innerHTML = entries.map(([name,type,description,route,state,glyph]) =>
+    `<article class="card pad stack">
+      <div class="row">${icon(glyph || 'modules')}<h3>${esc(name)}</h3></div>
+      <div class="hint">${esc(type)} · ${esc(state || 'Unavailable')}</div>
+      <div class="grow">${esc(description)}</div>
+      ${route ? `<a class="btn" href="#${route}" aria-label="Open ${esc(name)}">Open ${({files:'Files',deploys:'Websites',scripts:'Scripts'})[route]}</a>` : ''}
+    </article>`).join('');
+}
+$('#catalogueSearch').oninput = $('#catalogueFilter').onchange = drawCatalogue;
 function renderOverview(d) {
+  if (d.catalogue && Object.keys(d.catalogue).some(k=>catalogueState?.[k]!==d.catalogue[k])) {
+    catalogueState = d.catalogue;
+    drawCatalogue();
+  }
   const s = d.status;
   $('#ovSub').textContent = s.model + ' · ' + s.system + ' · ' + s.ips[0];
   const stats = [['Server uptime', Math.floor(s.uptime/60)+'m '+s.uptime%60+'s'],
@@ -1395,6 +1466,8 @@ async function refresh() {
     renderOverview(await response.json());
     if (scriptKey) scriptRequest(undefined,true);
   } catch {
+    catalogueState = null;
+    drawCatalogue();
     $('#health').textContent = 'Disconnected';
     if (files.key) disconnectFiles();
     if (scriptKey) lockScripts();

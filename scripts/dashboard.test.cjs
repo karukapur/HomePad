@@ -38,9 +38,21 @@ test('dashboard scripts render and clear stale service state on disconnect', asy
   vm.runInContext("files.readOnly=true;drawFiles()",context);
   assert.doesNotMatch(node('#fRows').innerHTML,/data-act="delete"/);
   vm.runInContext("files.key='test'",context);
+  node('#catalogueSearch').value = '';
+  node('#catalogueFilter').value = 'all';
+  vm.runInContext("catalogueState={files:'Read only',scripts:'Ready',sites:2,interval:1};drawCatalogue()",context);
+  assert.match(node('#modApps').innerHTML,/2 running/);
+  assert.match(node('#modApps').innerHTML,/Every 1 min/);
+  for (const type of ['Emulated','Experimental','External integration','Unsupported']) {
+    node('#catalogueFilter').value = type;
+    vm.runInContext('drawCatalogue()', context);
+    assert.match(node('#modApps').innerHTML,/Unavailable/);
+    assert.doesNotMatch(node('#modApps').innerHTML,/<a /);
+  }
   context.fetch=async()=>({ok:false});
   await vm.runInContext('refresh()',context);
   assert.equal(node('#health').textContent,'Disconnected');
   assert.equal(node('#stats').innerHTML,'');
+  assert.equal(node('#modApps').innerHTML,'');
   assert.equal(node('#fRows').innerHTML,'');
 });

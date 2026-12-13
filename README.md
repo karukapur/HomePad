@@ -91,3 +91,7 @@ Each MicroPython run starts fresh. Use print for output. Keep source and standar
 Before starting the server, expand **Dashboard access** on iPad. Optionally enter the Mac’s private Wi-Fi IPv4 address. Only requests from that address can then reach dashboard routes, including Files and Scripts. The login remains required. Clear the field while stopped if the address changes. This setting leaves separately published websites accessible on the LAN.
 
 Use isolated local Wi-Fi only. HomePad does not offer remote HTTPS, Tailscale connectivity, SSH, SFTP or Homedroid Desktop pairing. Never forward these HTTP ports. See the [connectivity review](docs/REUSE_DECISIONS.md).
+
+## App catalogue
+
+Open **App catalogue** in the dashboard. The default filter shows supported services with live iPad status and links to their controls. Search by name or feature. Choose **All entries** to include capability assessments and the 21 upstream Homedroid packages. Unavailable entries have no install or launch action. File and script permissions remain on the iPad.
