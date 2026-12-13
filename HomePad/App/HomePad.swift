@@ -1,0 +1,102 @@
+import SwiftUI
+import HomePadCore
+
+@main struct HomePad: App {
+    var body: some Scene { WindowGroup { ControlPanel() } }
+}
+
+struct ControlPanel: View {
+    @StateObject private var service = DashboardService()
+    @StateObject private var wifi = WiFi()
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("dashboardPort") private var port = "8800"
+    @State private var mode = false
+    @State private var busy = false
+    @State private var secret = ""
+    @State private var message = ""
+
+    private var spec: Listener? {
+        guard let ip = wifi.ip, let value = UInt16(port) else { return nil }
+        return Listener(ip: ip, port: value)
+    }
+    private func stop() {
+        mode = false
+        secret = ""
+        UIApplication.shared.isIdleTimerDisabled = false
+        Task { await service.stop() }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Dashboard service") {
+                    LabeledContent("Wi-Fi", value: wifi.ip ?? "Unavailable")
+                    HStack {
+                        Text("Port")
+                        TextField("1024–65535", text: $port).keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing).disabled(busy || service.active != nil)
+                    }
+                    if let active = service.active {
+                        Text(verbatim: active.url).font(.title2.monospaced()).textSelection(.enabled)
+                        Button("Stop server", role: .destructive) { stop() }
+                        Toggle("Server mode · keep screen awake", isOn: $mode)
+                    } else {
+                        Button(busy ? "Starting…" : "Start server") {
+                            guard let spec else { return }
+                            busy = true
+                            message = ""
+                            Task {
+                                defer { busy = false }
+                                guard phase == .active, spec == self.spec else { return }
+                                do {
+                                    try await service.start(spec, password: Credentials.load(), device: snapshot)
+                                    if phase == .background || spec != self.spec { stop() }
+                                } catch { message = "Start failed. Check Keychain, local network access and port." }
+                            }
+                        }.disabled(busy || spec == nil)
+                        if spec == nil { Text("Use private IPv4 Wi-Fi and a port from 1024 to 65535.") }
+                    }
+                    if !message.isEmpty { Text(message).foregroundStyle(.orange) }
+                    Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)
+                }
+                Section("Browser login · admin") {
+                    Button(secret.isEmpty ? "Reveal password" : "Hide password") {
+                        do { secret = secret.isEmpty ? try Credentials.load() : "" }
+                        catch { message = "Keychain unavailable" }
+                    }
+                    if !secret.isEmpty && phase == .active { Text(secret).monospaced().textSelection(.enabled) }
+                    if service.active == nil {
+                        Button("Generate new password") {
+                            do { secret = try Credentials.load(rotate: true) }
+                            catch { message = "Keychain unavailable" }
+                        }.disabled(busy)
+                    }
+                }
+                Section("Device") {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let d = snapshot()
+                        VStack(spacing: 10) {
+                            LabeledContent("Dashboard", value: service.active == nil ? "Offline" : "Running · \(service.uptime)s")
+                            LabeledContent("Battery", value: (d.battery.map { "\($0)%" } ?? "Unknown") + (d.charging.map { $0 ? " · Plugged in" : " · Unplugged" } ?? ""))
+                            LabeledContent("Thermal state", value: d.thermal)
+                            LabeledContent("Free space", value: d.storageFreeMb.map { "\($0) MiB" } ?? "Unavailable")
+                        }
+                    }
+                }
+                Section("Server logs") {
+                    ForEach(Array(service.logs.enumerated()), id: \.offset) { item in Text(item.element).font(.caption.monospaced()) }
+                }
+            }
+            .navigationTitle("HomePad")
+        }
+        .preferredColorScheme(mode ? .dark : nil)
+        .onAppear { UIDevice.current.isBatteryMonitoringEnabled = true }
+        .onChange(of: mode) { UIApplication.shared.isIdleTimerDisabled = $0 && service.active != nil }
+        .onChange(of: service.active) { if $0 == nil { mode = false } }
+        .onChange(of: wifi.ip) { _ in if service.desired != nil { stop() } }
+        .onChange(of: phase) {
+            if $0 != .active { secret = "" }
+            if $0 == .background { stop() }
+        }
+    }
+}
