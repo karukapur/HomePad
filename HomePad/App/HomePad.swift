@@ -143,6 +143,7 @@ struct ControlPanel: View {
                 if service.active != nil {
                     if service.active?.secure == true {
                         ModelControls(service: service)
+                        WorkerControls(service: service)
                         CameraControls(service: service)
                         Section("SQLite · encrypted storage") {
                             if let code = service.codes[.database] {
@@ -322,5 +323,56 @@ private struct ModelControls: View {
                     }
             }
         }
+    }
+}
+
+private struct WorkerControls: View {
+    @ObservedObject var service: DashboardService
+    @Environment(\.scenePhase) private var phase
+    @State private var ip = ""
+    @State private var port = "8800"
+    @State private var fingerprint = ""
+    @State private var code = ""
+    @State private var error = ""
+    @State private var pairing = false
+
+    var body: some View {
+        Section("Cluster · manual connection") {
+            if let worker = service.codes[.worker] {
+                Text("Worker access enabled · share only with the coordinator")
+                Text("Certificate SHA-256").font(.caption)
+                Text(service.certificateHash).font(.caption.monospaced()).textSelection(.enabled)
+                if phase == .active { Text(worker).monospaced() }
+                Button("Revoke worker access", role: .destructive) { service.disable(.worker) }
+            } else if service.codes[.predict] != nil {
+                Button("Allow approved client to run this model") { service.allowWorkerAccess() }
+            } else {
+                Text("Load a model to act as a worker. Set the worker’s allowed HTTPS client to the coordinator IP.")
+            }
+            if let localCode = service.codes[.node] {
+                Text("Selected worker · " + service.nodeAddress)
+                if phase == .active { Text(localCode).monospaced() }
+                Button("Remove worker", role: .destructive) { service.disable(.node) }
+            } else {
+                DisclosureGroup("Connect a worker for 30 minutes") {
+                    TextField("Worker IPv4", text: $ip).keyboardType(.decimalPad)
+                    TextField("Port", text: $port).keyboardType(.numberPad)
+                    TextField("SHA-256 from worker screen", text: $fingerprint)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("Worker code", text: $code)
+                    Button(pairing ? "Verifying…" : "Verify and connect") {
+                        guard let port = UInt16(port) else { error = "Invalid port"; return }
+                        pairing = true
+                        error = ""
+                        Task {
+                            defer { pairing = false; code = "" }
+                            do { try await service.connectWorker(ip: ip, port: port, hash: fingerprint, code: code) }
+                            catch { self.error = "Check address, certificate, worker grant and network." }
+                        }
+                    }.disabled(pairing)
+                    if !error.isEmpty { Text(error).foregroundStyle(.orange) }
+                }
+            }
+        }.onChange(of: phase) { if $0 == .background { code = "" } }
     }
 }

@@ -88,15 +88,46 @@ public struct Listener: Equatable {
     }
 
     public enum Feature: String, CaseIterable {
-        case database, camera, predict
+        case database, camera, predict, worker, node
         var label: String {
             switch self {
+            case .worker: return "Inference worker"
+            case .node: return "Remote inference"
             case .predict: return "Core ML"
             case .camera: return "Camera"
             case .database: return "SQLite"
             }
         }
     }
+    @Published public private(set) var certificateHash = ""
+    @Published public private(set) var nodeAddress = ""
+    private var node: Worker?
+    private var remoteJob: Task<Data, Error>?
+
+    public func allowWorkerAccess() {
+        guard active?.secure == true, inference != nil else { return }
+        disable(.worker)
+        grant(.worker)
+    }
+
+    public func connectWorker(ip: String, port: UInt16, hash: String, code: String) async throws {
+        guard let active, active.secure, let endpoint = Listener(ip: ip, port: port, allowedClient: active.ip, secure: true),
+              endpoint != active, node == nil else { throw URLError(.badURL) }
+        let ticket = generation
+        let worker = try Worker(endpoint: endpoint, fingerprint: hash, password: code)
+        _ = try await worker.send(Data("{}".utf8))
+        guard generation == ticket, node == nil, !Task.isCancelled else { throw CancellationError() }
+        node = worker
+        nodeAddress = endpoint.url
+        grant(.node)
+    }
+
+    private func authenticateWorker(_ header: String, ticket: Int) -> Bool {
+        guard generation == ticket, active?.secure == true, let code = codes[.worker] else { return false }
+        let expected = "Basic " + Data("worker:\(code)".utf8).base64EncodedString()
+        return header.utf8.count < 256 && SHA256.hash(data: Data(header.utf8)) == SHA256.hash(data: Data(expected.utf8))
+    }
+
     private var inference: Inference?
     private var loading: Task<Inference, Error>?
     private var prediction: Task<Data, Error>?
@@ -189,7 +220,13 @@ public struct Listener: Equatable {
 
     public func disable(_ feature: Feature) {
         expirations.removeValue(forKey: feature)?.cancel()
+        if feature == .node {
+            remoteJob?.cancel()
+            node = nil
+            nodeAddress = ""
+        }
         if feature == .predict {
+            disable(.worker)
             loading?.cancel()
             prediction?.cancel()
             inference = nil
@@ -216,8 +253,13 @@ public struct Listener: Equatable {
               let feature = Feature(rawValue: String(request.path.dropFirst("/api/v1/".count))),
               let code = codes[feature] else { return reject(.locked) }
         guard request.method == .POST, request.headers[HTTPHeader("Origin")] == active.url,
-              let supplied = request.headers[HTTPHeader("X-HomePad-Code")], supplied.utf8.count == 16,
-              SHA256.hash(data: Data(supplied.utf8)) == SHA256.hash(data: Data(code.utf8)) else { return reject(.forbidden) }
+              let authorization = request.headers[.authorization] else { return reject(.forbidden) }
+        if feature == .worker {
+            guard authenticateWorker(authorization, ticket: ticket) else { return reject(.forbidden) }
+        } else {
+            guard let supplied = request.headers[HTTPHeader("X-HomePad-Code")], supplied.utf8.count == 16,
+                  SHA256.hash(data: Data(supplied.utf8)) == SHA256.hash(data: Data(code.utf8)) else { return reject(.forbidden) }
+        }
         guard request.query.isEmpty, request.headers[.transferEncoding] == nil,
               let length = Int(request.headers[.contentLength] ?? ""), (1...(feature == .database ? 720000 : 16384)).contains(length) else { return reject(.badRequest) }
         guard busyFeatures.insert(feature).inserted else { return reject(.conflict) }
@@ -227,13 +269,26 @@ public struct Listener: Equatable {
         do {
             let data: Data
             switch feature {
-            case .predict:
+            case .node:
+                guard let node else { return reject(.locked) }
+                let task = Task { try await node.send(body) }
+                remoteJob = task
+                defer { remoteJob = nil }
+                do { data = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() }) }
+                catch { return reject(.badGateway) }
+            case .worker, .predict:
+                guard prediction == nil else { return reject(.conflict) }
                 guard let inference, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
                     else { return reject(.serviceUnavailable) }
                 let task = Task { try await inference.run(body) }
                 prediction = task
                 defer { prediction = nil }
-                data = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+                let result = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+                if feature == .worker, let deviceSample {
+                    let device = try JSONSerialization.jsonObject(with: JSONEncoder().encode(deviceSample()))
+                    let reply = try JSONSerialization.jsonObject(with: result)
+                    data = try JSONSerialization.data(withJSONObject: ["device": device, "result": reply])
+                } else { data = result }
             case .camera:
                 guard let frame, ProcessInfo.processInfo.systemUptime - frame.captured < 3 else { return reject(.serviceUnavailable) }
                 data = try JSONEncoder().encode(frame)
@@ -317,6 +372,7 @@ public struct Listener: Equatable {
     }
 
     public func stop() async {
+        certificateHash = ""
         generation += 1
         gateway?.stop()
         gateway = nil
@@ -349,6 +405,7 @@ public struct Listener: Equatable {
         let http: HTTPServer
         if spec.secure {
             guard let identity else { throw URLError(.clientCertificateRequired) }
+            certificateHash = try Worker.fingerprint(identity)
             let relay = try SecureGateway(spec: spec, identity: identity)
             gateway = relay
             http = makeServer(sockaddr_un.unix(path: relay.path))
@@ -374,7 +431,12 @@ public struct Listener: Equatable {
                   case let .ip4(peer, _) = request.remoteAddress,
                   spec.allowedClient == nil || spec.allowedClient == peer else { return HTTPResponse(statusCode: .forbidden) }
             let header = request.headers[.authorization] ?? ""
-            let valid = header.utf8.count < 256 && SHA256.hash(data: Data(header.utf8)) == digest
+            let valid: Bool
+            if request.path == "/api/v1/worker" {
+                valid = await self?.authenticateWorker(header, ticket: ticket) == true
+            } else {
+                valid = header.utf8.count < 256 && SHA256.hash(data: Data(header.utf8)) == digest
+            }
             if !header.isEmpty, await self?.permit(peer, valid: valid) != true {
                 return HTTPResponse(statusCode: .tooManyRequests)
             }
@@ -452,7 +514,7 @@ public struct Listener: Equatable {
         var services = [["name": name, "state": "running", "id": id]] + sites.services()
         for feature in Feature.allCases where codes[feature] != nil {
             services.append(["name": feature.label, "state": "ready", "id": feature.rawValue,
-                "backend": "native", "endpoint": "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
+                "backend": feature == .node ? "remote" : "native", "endpoint": "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
         }
         if scripts.code != nil {
             services.append(["name": "Scripts", "state": scripts.running ? "running" : scripts.interval > 0 ? "scheduled" : "ready", "id": "scripts"])
@@ -468,7 +530,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

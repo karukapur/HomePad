@@ -1265,6 +1265,19 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <section data-view="private" hidden>
   <div class="page-head"><div><h1>Private services</h1><div class="sub" id="privateStatus">Checking transport…</div></div></div>
   <div class="card pad">
+    <h2>Cluster · selected worker</h2>
+    <p id="nodeStatus"></p>
+    <div id="nodeTools" hidden>
+      <div class="catalogueTools">
+        <input type="password" autocomplete="off" id="nodeCode" aria-label="Coordinator code" placeholder="Coordinator code">
+        <input id="nodeInput" aria-label="Worker inputs as JSON" value='{"x":7}' maxlength="8192">
+        <button class="btn ghost" id="nodeInfo">Check device and model</button>
+        <button class="btn" id="nodeRun">Run on worker</button>
+      </div>
+      <pre id="nodeResult" style="overflow:auto" role="status"></pre>
+    </div>
+  </div>
+  <div class="card pad">
     <h2>Local AI · Core ML</h2>
     <p id="mlStatus">Off · Load a model on iPad.</p>
     <div id="mlTools" hidden>
@@ -1459,7 +1472,7 @@ function navigate() {
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
-  if (tab !== 'private') {closeCamera();clearDatabase();clearModel()}
+  if (tab !== 'private') {closeCamera();clearDatabase();clearModel();clearNode()}
   if (tab !== 'files') closePlayer();
   if (tab === 'deploys') $('#reloadSites').click();
 }
@@ -1485,7 +1498,7 @@ function catalogueEntries(state) {
     ['Core ML','Native','Run scalar predictions on this device over HTTPS.',state.secure?'private':null,state.secure?state.predict?'Ready':'Off':'HTTPS required','modules'],
     ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
     ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
-    ['Multi-device management','Unsupported','Manage each iPad separately. Cluster pairing is unavailable.'],
+    ['Cluster','Native','Manually approve a worker for remote predictions.',state.secure?'private':null,state.node || 'No worker','modules'],
     ['SSH and SFTP','Unsupported','No SSH server is bundled. Use Files for local transfers.'],
     ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
     ...upstreamApps.map(([id,name])=>[name,'Unsupported','The Homedroid package for '+id+' needs an Android or Linux runtime.'])
@@ -1516,7 +1529,7 @@ $('#catalogueSearch').oninput = $('#catalogueFilter').onchange = drawCatalogue;
 async function privateRequest(feature, code, body) {
   const response = await fetch('/api/v1/'+feature,{method:'POST',cache:'no-store',signal:AbortSignal.timeout(15000),
     headers:{'Content-Type':'application/json','X-HomePad-Code':code},body:JSON.stringify(body)});
-  if (!response.ok) throw Error(({403:'Check code and permissions.',409:'Busy. Try again.',413:'Storage limit reached.',423:'Enable on iPad.'})[response.status] || 'Check the operation, name and input.');
+  if (!response.ok) throw Error(({403:'Check code and permissions.',409:'Busy. Try again.',413:'Storage limit reached.',423:'Enable on iPad.',502:'Worker unavailable. Check connection, grant and input.'})[response.status] || 'Check the operation, name and input.');
   return response.json();
 }
 function clearDatabase() {
@@ -1564,7 +1577,24 @@ async function predict(info){
 $('#mlRun').onclick=()=>predict(false);
 $('#mlInfo').onclick=()=>predict(true);
 $('#mlClear').onclick=clearModel;
+function clearNode(){
+  $('#nodeCode').value='';
+  $('#nodeInput').value='{"x":7}';
+  $('#nodeResult').textContent='';
+}
+async function workerRequest(info){
+  const code=$('#nodeCode').value;
+  try {
+    const result=await privateRequest('node',code,info?{}:{inputs:JSON.parse($('#nodeInput').value)});
+    if(code===$('#nodeCode').value) $('#nodeResult').textContent=JSON.stringify(result,null,2);
+  } catch(error) { $('#nodeResult').textContent=error.message }
+}
+$('#nodeInfo').onclick=()=>workerRequest(true);
+$('#nodeRun').onclick=()=>workerRequest(false);
 function privateState(state) {
+  $('#nodeTools').hidden=!state?.node;
+  $('#nodeStatus').textContent=state?.node?'Selected · '+state.node:'Connect a worker on the coordinator iPad.';
+  if(!state?.node) clearNode();
   $('#mlTools').hidden=!state?.predict;
   $('#mlStatus').textContent=state?.predict?'Ready · Inspect model details for input names.':'Off · Load a model on iPad.';
   if(!state?.predict) clearModel();

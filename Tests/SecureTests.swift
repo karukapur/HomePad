@@ -41,12 +41,12 @@ final class SecureTests: XCTestCase {
             while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
             XCTAssertEqual(String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), status)
         }
-        @MainActor func post(_ feature: String, _ code: String, _ body: String, _ status: Int, origin: String? = nil) async throws {
+        @MainActor func post(_ feature: String, _ code: String, _ body: String, _ status: Int, origin: String? = nil, base: String? = nil) async throws {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
             process.arguments = ["-sS", "--noproxy", "*", "--max-time", "6", "--cacert", root + "/test.crt",
-                "-o", "/dev/null", "-w", "%{http_code}", spec.url + "/api/v1/" + feature,
-                "-u", "admin:" + password, "-H", "Origin: " + (origin ?? spec.url), "-H", "X-HomePad-Code: " + code, "-d", body]
+                "-o", "/dev/null", "-w", "%{http_code}", (base ?? spec.url) + "/api/v1/" + feature,
+                "-u", "admin:" + password, "-H", "Origin: " + (origin ?? base ?? spec.url), "-H", "X-HomePad-Code: " + code, "-d", body]
             process.standardOutput = pipe
             try process.run()
             while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
@@ -69,7 +69,23 @@ final class SecureTests: XCTestCase {
         await server.loadModel(cpuOnly: true)
         let modelCode = try XCTUnwrap(server.codes[.predict])
         try await post("predict", modelCode, #"{"inputs":{"x":7}}"#, 200)
+        server.allowWorkerAccess()
+        let workerCode = try XCTUnwrap(server.codes[.worker])
+        let coordinator = DashboardService()
+        let control = Listener(ip: "127.0.0.1", port: UInt16.random(in: 49000...51000), allowedClient: "127.0.0.1", secure: true)!
+        try await coordinator.start(control, password: password, identity: identity) {
+            Device(model: "Coordinator", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)
+        }
+        try await coordinator.connectWorker(ip: spec.ip, port: spec.port, hash: server.certificateHash, code: workerCode)
+        let local = try XCTUnwrap(coordinator.codes[.node])
+        try await post("node", local, #"{"inputs":{"x":7}}"#, 200, base: control.url)
+        let peer = WorkerTestPeer(server: server, spec: spec, code: workerCode)
+        try await peer.exercise()
+        try await post("node", local, "{}", 502, base: control.url)
+        await coordinator.stop()
+        XCTAssertNil(coordinator.codes[.node])
         server.disable(.predict)
+        XCTAssertNil(server.codes[.worker])
         try await post("predict", modelCode, "{}", 423)
         server.pressure()
         try await post("database", read, create, 423)
@@ -77,3 +93,23 @@ final class SecureTests: XCTestCase {
     }
     #endif
 }
+
+#if os(macOS)
+@MainActor private struct WorkerTestPeer {
+    let server: DashboardService
+    let spec: Listener
+    let code: String
+    func exercise() async throws {
+        let wrong = try Worker(endpoint: spec, fingerprint: String(repeating: "0", count: 64), password: code)
+        do { _ = try await wrong.send(Data("{}".utf8)); XCTFail() } catch {}
+        let peer = try Worker(endpoint: spec, fingerprint: server.certificateHash, password: code)
+        let data = try await peer.send(Data(#"{"inputs":{"x":7}}"#.utf8))
+        let json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        let result = try XCTUnwrap(json["result"] as? [String: Any])
+        let outputs = try XCTUnwrap(result["outputs"] as? [String: Double])
+        XCTAssertEqual(try XCTUnwrap(outputs["y"]), 15, accuracy: 0.1)
+        server.disable(.worker)
+        do { _ = try await peer.send(Data("{}".utf8)); XCTFail() } catch {}
+    }
+}
+#endif
