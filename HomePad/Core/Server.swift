@@ -20,11 +20,23 @@ public struct Device: Encodable {
 public struct Listener: Equatable {
     public let ip: String, port: UInt16
     public let allowedClient: String?
-    public init?(ip: String, port: UInt16, allowedClient: String? = nil) {
-        guard port >= 1024, Self.isPrivate(ip) else { return nil }
-        if let allowedClient {
-            guard Self.isPrivate(allowedClient),
-                  ip == "127.0.0.1" || allowedClient != "127.0.0.1" else { return nil }
+    public let secure: Bool
+    public static func isSharedAddress(_ ip: String) -> Bool {
+        let a = ip.split(separator: ".").compactMap { UInt8($0) }
+        return a.count == 4 && a.map(String.init).joined(separator: ".") == ip &&
+            a[0] == 100 && (64...127).contains(a[1])
+    }
+    public init?(ip: String, port: UInt16, allowedClient: String? = nil, secure: Bool = false) {
+        guard port >= 1024, !secure || allowedClient != nil else { return nil }
+        self.secure = secure
+        if secure && Self.isSharedAddress(ip) {
+            guard let allowedClient, Self.isSharedAddress(allowedClient), ip != allowedClient else { return nil }
+        } else {
+            guard Self.isPrivate(ip) else { return nil }
+            if let allowedClient {
+                guard Self.isPrivate(allowedClient),
+                      ip == "127.0.0.1" || allowedClient != "127.0.0.1" else { return nil }
+            }
         }
         self.allowedClient = allowedClient
         self.ip = ip
@@ -36,7 +48,7 @@ public struct Listener: Equatable {
         return a[0] == 10 || (a[0] == 192 && a[1] == 168) ||
               (a[0] == 172 && (16...31).contains(a[1])) || ip == "127.0.0.1"
     }
-    public var url: String { "http://\(ip):\(port)" }
+    public var url: String { (secure ? "https" : "http") + "://\(ip):\(port)" }
 }
 
 @MainActor public final class DashboardService: ObservableObject {
@@ -46,6 +58,15 @@ public struct Listener: Equatable {
     @Published public private(set) var desired: Listener?
     @Published public private(set) var active: Listener?
     @Published public private(set) var logs = [String]()
+    private var gateway: SecureGateway?
+    private var budget = LoginBudget()
+    private func permit(_ peer: String, valid: Bool) -> Bool {
+        budget.check(peer: peer, valid: valid, now: ProcessInfo.processInfo.systemUptime)
+    }
+    public func pressure() {
+        scripts.stop()
+        record("Memory pressure · stopped script work")
+    }
     private var started = 0.0
     private var server: HTTPServer?
     private var worker: Task<Void, Never>?
@@ -132,6 +153,8 @@ public struct Listener: Equatable {
 
     public func stop() async {
         generation += 1
+        gateway?.stop()
+        gateway = nil
         scripts.disable()
         deviceSample = nil
         desired = nil
@@ -148,14 +171,24 @@ public struct Listener: Equatable {
         if listener != nil { record("Listener stopped") }
     }
 
-    public func start(_ spec: Listener, password: String, device: @escaping @MainActor () -> Device) async throws {
-        guard password == Self.username || password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
+    public func start(_ spec: Listener, password: String, identity: SecIdentity? = nil, device: @escaping @MainActor () -> Device) async throws {
+        guard !spec.secure && password == Self.username || password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
         if desired == spec, server != nil { return }
         let ticket = generation + 1
         await stop()
         guard ticket == generation else { throw CancellationError() }
-        let address = try sockaddr_in.inet(ip4: spec.ip, port: spec.port)
-        let http = HTTPServer(config: .init(address: address, timeout: 1800, sharedRequestBufferSize: 65536, sharedRequestReplaySize: 0, logger: .disabled))
+        func makeServer(_ address: some SocketAddress) -> HTTPServer {
+            HTTPServer(config: .init(address: address, timeout: 1800, sharedRequestBufferSize: 65536, sharedRequestReplaySize: 0, logger: .disabled))
+        }
+        let http: HTTPServer
+        if spec.secure {
+            guard let identity else { throw URLError(.clientCertificateRequired) }
+            let relay = try SecureGateway(spec: spec, identity: identity)
+            gateway = relay
+            http = makeServer(sockaddr_un.unix(path: relay.path))
+        } else {
+            http = makeServer(try sockaddr_in.inet(ip4: spec.ip, port: spec.port))
+        }
         let credential = "Basic " + Data("\(Self.username):\(password)".utf8).base64EncodedString()
         let digest = SHA256.hash(data: Data(credential.utf8))
         guard let resource = Bundle.module.url(forResource: "dashboard", withExtension: "html") else {
@@ -165,12 +198,21 @@ public struct Listener: Equatable {
         desired = spec
         server = http
         await http.appendRoute("*") { [weak self] request in
+            var request = request
+            if spec.secure, let peer = spec.allowedClient {
+                // The Unix listener has exactly one authorized upstream peer.
+                request.remoteAddress = .ip4(peer, port: 0)
+            }
             // Trust the socket peer only. Forwarding headers are client-controlled.
             guard spec.accepts(request),
                   case let .ip4(peer, _) = request.remoteAddress,
                   spec.allowedClient == nil || spec.allowedClient == peer else { return HTTPResponse(statusCode: .forbidden) }
             let header = request.headers[.authorization] ?? ""
-            guard header.utf8.count < 256, SHA256.hash(data: Data(header.utf8)) == digest else {
+            let valid = header.utf8.count < 256 && SHA256.hash(data: Data(header.utf8)) == digest
+            if !header.isEmpty, await self?.permit(peer, valid: valid) != true {
+                return HTTPResponse(statusCode: .tooManyRequests)
+            }
+            guard valid else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
             }
             if request.path == "/api/scripts" {
@@ -193,6 +235,8 @@ public struct Listener: Equatable {
             do { try await http.run() }
             catch { if generation == ticket { record("Listener failed") } }
             if generation == ticket {
+                gateway?.stop()
+                gateway = nil
                 scripts.disable()
                 deviceSample = nil
                 active = nil
@@ -205,6 +249,16 @@ public struct Listener: Equatable {
         do {
             try await http.waitUntilListening(timeout: 3)
             guard generation == ticket, server != nil else { throw CancellationError() }
+            if let gateway {
+                try await gateway.start { [weak self] in
+                    Task { @MainActor in
+                        guard let self, self.generation == ticket else { return }
+                        self.record("TLS listener failed")
+                        await self.stop()
+                    }
+                }
+                guard generation == ticket, server != nil else { throw CancellationError() }
+            }
             started = ProcessInfo.processInfo.systemUptime
             deviceSample = device
             active = spec

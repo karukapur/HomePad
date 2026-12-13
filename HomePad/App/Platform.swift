@@ -4,9 +4,9 @@ import Network
 import Security
 
 enum Credentials {
-    static func load(rotate: Bool = false) throws -> String {
+    static func load(rotate: Bool = false, secure: Bool = false) throws -> String {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "HomePad.dashboard", kSecAttrAccount as String: "admin"]
+            kSecAttrService as String: secure ? "HomePad.https" : "HomePad.dashboard", kSecAttrAccount as String: "admin"]
         var read = query
         read[kSecReturnData as String] = true
         var result: CFTypeRef?
@@ -48,30 +48,58 @@ enum Credentials {
 
 final class WiFi: ObservableObject {
     @Published private(set) var ip: String?
+    @Published private(set) var tunnel: String?
+    private let paths = NWPathMonitor()
     private let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
     init() {
         monitor.pathUpdateHandler = { [weak self] path in
             let address = Self.address(path)
             DispatchQueue.main.async { self?.ip = address }
         }
+        paths.pathUpdateHandler = { [weak self] _ in
+            DispatchQueue.main.async { self?.refreshTunnel() }
+        }
+        paths.start(queue: DispatchQueue(label: "HomePad.Path"))
         monitor.start(queue: DispatchQueue(label: "HomePad.WiFi"))
     }
-    deinit { monitor.cancel() }
+    deinit { monitor.cancel(); paths.cancel() }
 
-    private static func address(_ path: NWPath) -> String? {
-        guard path.status == .satisfied else { return nil }
-        let names = path.availableInterfaces.filter { $0.type == .wifi }.map(\.name)
+    func refreshTunnel() {
+        tunnel = Self.address(nil)
+    }
+
+    private static func address(_ path: NWPath?) -> String? {
+        guard path == nil || path?.status == .satisfied else { return nil }
+        let names = path?.availableInterfaces.filter { $0.type == .wifi }.map(\.name)
         var first: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&first) == 0, let first else { return nil }
         defer { freeifaddrs(first) }
         for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
             guard let addr = p.pointee.ifa_addr, addr.pointee.sa_family == AF_INET,
-                  names.contains(String(cString: p.pointee.ifa_name)) else { continue }
+                  names?.contains(String(cString: p.pointee.ifa_name)) ?? String(cString: p.pointee.ifa_name).hasPrefix("utun") else { continue }
             var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                return String(cString: host)
+                let ip = String(cString: host)
+                if path != nil || Listener.isSharedAddress(ip) { return ip }
             }
         }
         return nil
+    }
+}
+
+enum ServerIdentity {
+    static func load(_ url: URL, password: String) throws -> SecIdentity {
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        guard let bytes = try file.read(upToCount: 65537), bytes.count <= 65536,
+              !password.isEmpty else { throw URLError(.cannotDecodeContentData) }
+        var result: CFArray?
+        let options = [kSecImportExportPassphrase as String: password] as CFDictionary
+        guard SecPKCS12Import(bytes as CFData, options, &result) == errSecSuccess,
+              let entries = result as? [[String: Any]], let item = entries.first?[kSecImportItemIdentity as String],
+              CFGetTypeID(item as CFTypeRef) == SecIdentityGetTypeID() else { throw URLError(.cannotDecodeContentData) }
+        return item as! SecIdentity
     }
 }

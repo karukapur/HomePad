@@ -63,7 +63,7 @@ struct Website: Codable, Sendable {
 extension Listener {
     func accepts(_ request: HTTPRequest) -> Bool {
         guard case let .ip4(peer, _) = request.remoteAddress else { return false }
-        return Listener(ip: peer, port: port) != nil && request.headers[.host] == "\(ip):\(port)"
+        return (secure ? peer == allowedClient : Listener(ip: peer, port: port) != nil) && request.headers[.host] == "\(ip):\(port)"
     }
 }
 

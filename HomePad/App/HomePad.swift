@@ -21,9 +21,19 @@ struct ControlPanel: View {
     @State private var secret = ""
     @State private var message = ""
 
+    @AppStorage("secureDashboard") private var secure = false
+    @AppStorage("tunnelOnly") private var tunnelOnly = false
+    @AppStorage("restoreDashboard") private var restore = false
+    @AppStorage("wantedDashboard") private var wanted = false
+    @State private var identity: SecIdentity?
+    @State private var passphrase = ""
+    @State private var importIdentity = false
+    @State private var attempts = 0
+    private var host: String? { secure && tunnelOnly ? wifi.tunnel : wifi.ip }
+
     private var spec: Listener? {
-        guard let ip = wifi.ip, let value = UInt16(port) else { return nil }
-        return Listener(ip: ip, port: value, allowedClient: client.isEmpty ? nil : client)
+        guard let ip = host, let value = UInt16(port) else { return nil }
+        return Listener(ip: ip, port: value, allowedClient: client.isEmpty ? nil : client, secure: secure)
     }
     private func share(_ folder: URL? = nil) {
         do {
@@ -32,6 +42,20 @@ struct ControlPanel: View {
             showCode = true
             message = ""
         } catch { message = "Could not share that folder. Try an available local folder." }
+    }
+
+    private func start() {
+        guard !busy, let spec, !secure || (identity != nil && !simpleLogin) else { return }
+        busy = true
+        message = ""
+        Task {
+            defer { busy = false }
+            guard phase == .active, spec == self.spec else { return }
+            do {
+                try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(secure: secure), identity: identity, device: snapshot)
+                if phase == .background || spec != self.spec { stop() }
+            } catch { message = "Start failed. Check identity, Keychain, network access and port." }
+        }
     }
 
     private func stop() {
@@ -46,39 +70,52 @@ struct ControlPanel: View {
             Form {
                 Section("Dashboard service") {
                     LabeledContent("Wi-Fi", value: wifi.ip ?? "Unavailable")
+                    Group {
+                        Toggle("HTTPS · one approved client", isOn: $secure)
+                        if secure {
+                            SecureField("PKCS#12 password", text: $passphrase)
+                            Button(identity == nil ? "Import server identity" : "Replace server identity") { importIdentity = true }
+                                .disabled(passphrase.isEmpty)
+                                .fileImporter(isPresented: $importIdentity, allowedContentTypes: [.data]) { result in
+                                    defer { passphrase = "" }
+                                    do { identity = try ServerIdentity.load(result.get(), password: passphrase); message = "" }
+                                    catch { identity = nil; message = "Check your PKCS#12 file and password." }
+                                }
+                            Toggle("VPN address only", isOn: $tunnelOnly)
+                            if tunnelOnly {
+                                LabeledContent("Tunnel candidate", value: wifi.tunnel ?? "None")
+                                Button("Refresh tunnel address") { wifi.refreshTunnel() }
+                                Text("Connect both devices in the official Tailscale app. Match this address to your iPad there. Enter the other device’s tailnet IPv4 below. Restrict access in your tailnet policy. An address alone cannot verify Tailscale or reachability. Website publishing is LAN only.")
+                            }
+                            Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below and turn off the admin password shortcut. Reimport after relaunch.")
+                            Toggle("Restore wanted dashboard after identity import", isOn: $restore)
+                        }
+                    }.disabled(busy || service.active != nil)
                     HStack {
                         Text("Port")
                         TextField("1024–65535", text: $port).keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing).disabled(busy || service.active != nil)
                     }
-                    DisclosureGroup(client.isEmpty ? "Dashboard access · Private LAN" : "Dashboard access · " + client) {
-                        TextField("Allowed client IPv4 (optional)", text: $client)
+                    DisclosureGroup(client.isEmpty ? (secure ? "Dashboard access · client required" : "Dashboard access · Private LAN") : "Dashboard access · " + client) {
+                        TextField("Allowed client IPv4", text: $client)
                             .keyboardType(.decimalPad).autocorrectionDisabled()
                             .disabled(busy || service.active != nil)
                         Text("Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
                     }
                     if let active = service.active {
                         Text(verbatim: active.url).font(.title2.monospaced()).textSelection(.enabled)
-                        Button("Stop server", role: .destructive) { stop() }
+                        Button("Stop server", role: .destructive) { wanted = false; stop() }
                         Toggle("Server mode · keep screen awake", isOn: $mode)
                     } else {
                         Button(busy ? "Starting…" : "Start server") {
-                            guard let spec else { return }
-                            busy = true
-                            message = ""
-                            Task {
-                                defer { busy = false }
-                                guard phase == .active, spec == self.spec else { return }
-                                do {
-                                    try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(), device: snapshot)
-                                    if phase == .background || spec != self.spec { stop() }
-                                } catch { message = "Start failed. Check Keychain, local network access and port." }
-                            }
-                        }.disabled(busy || spec == nil)
+                            wanted = true
+                            attempts = 0
+                            start()
+                        }.disabled(busy || spec == nil || (secure && (simpleLogin || identity == nil)))
                         if spec == nil { Text("Check the Wi-Fi and client IPv4 addresses and use a port from 1024 to 65535.") }
                     }
                     if !message.isEmpty { Text(message).foregroundStyle(.orange) }
-                    Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)
+                    if !secure { Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary) }
                 }
                 Section("Browser login · admin") {
                     Toggle("Use admin as password", isOn: $simpleLogin)
@@ -88,13 +125,13 @@ struct ControlPanel: View {
                         Text("Anyone who can reach the dashboard can guess this login. Use only on isolated Wi-Fi.").foregroundStyle(.orange)
                     } else {
                         Button(secret.isEmpty ? "Reveal password" : "Hide password") {
-                            do { secret = secret.isEmpty ? try Credentials.load() : "" }
+                            do { secret = secret.isEmpty ? try Credentials.load(secure: secure) : "" }
                             catch { message = "Keychain unavailable" }
                         }
                         if !secret.isEmpty && phase == .active { Text(secret).monospaced().textSelection(.enabled) }
                         if service.active == nil {
                             Button("Generate new password") {
-                                do { secret = try Credentials.load(rotate: true) }
+                                do { secret = try Credentials.load(rotate: true, secure: secure) }
                                 catch { message = "Keychain unavailable" }
                             }.disabled(busy)
                         }
@@ -150,12 +187,22 @@ struct ControlPanel: View {
                 UIDevice.current.isBatteryMonitoringEnabled = true
                 if CommandLine.arguments.contains("--use-username-as-password") { simpleLogin = true }
             }
+        .onChange(of: secure) { _ in secret = ""; wanted = false }
         .onChange(of: mode) { UIApplication.shared.isIdleTimerDisabled = $0 && service.active != nil }
         .onChange(of: service.active) { if $0 == nil { mode = false } }
-        .onChange(of: wifi.ip) { _ in if service.desired != nil { stop() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in service.pressure() }
+        .task(id: "\(secure)-\(restore)-\(wanted)-\(identity != nil)-\(phase)-\(spec?.url ?? "")-\(client)-\(service.active != nil)-\(attempts)") {
+            guard secure, restore, wanted, identity != nil, !simpleLogin, phase == .active,
+                  service.active == nil, spec != nil, attempts < 3 else { return }
+            do { try await Task.sleep(for: .seconds(2 << attempts)) } catch { return }
+            guard !busy, service.active == nil, !Task.isCancelled else { return }
+            attempts += 1
+            start()
+        }
+        .onChange(of: host) { _ in if service.desired != nil { stop() } }
         .onChange(of: phase) {
             if $0 != .active { secret = ""; showCode = false }
-            if $0 == .background { stop() }
+            if $0 == .background { passphrase = ""; stop() }
         }
     }
 }

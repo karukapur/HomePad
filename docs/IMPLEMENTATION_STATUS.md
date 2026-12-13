@@ -1,0 +1,9 @@
+# Advanced services checkpoint
+
+Baseline and Linux spike in UPSTREAM_AUDIT. Reuse choices and revisions in REUSE_DECISIONS. Preserve user project.pbxproj changes. No simulator or physical tests in this increment.
+
+* Foreground dashboard, partial. Existing scripts, sites, NAS, themes, Auto-Lock and device monitoring remain. Added memory warning cancellation and optional bounded HTTPS restoration. Exercise path changes, restoration and failure on hardware.
+* HTTPS and Tailscale companion, experimental. NWListener, FlyingFox and exact peer filtering. macOS curl verified authenticated and unauthorized HTTPS. Unsigned iOS builds. Verify a trusted IP certificate, real utun bind and off-Wi-Fi client before claiming reachability.
+* SSH and SFTP pending. Validate Citadel server callbacks and dependency terms before integrating authorized keys, scoped FileStore and channel cancellation. No shell.
+* Linux host spike only. See audit for returnable guest teardown, licensing and sandbox work. No on-device runtime, package handling, guest services or Linux databases.
+* Clustering pending. Establish revocable mutual TLS before advertising nodes or dispatching jobs. Require two devices for pairing, scheduling, cancellation, partition and reconnect tests. No pooled memory or RPC.
