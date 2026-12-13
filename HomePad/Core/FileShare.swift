@@ -1,0 +1,119 @@
+import Foundation
+import CryptoKit
+import FlyingFox
+
+actor FileShare {
+    private let store: FileStore
+    private let readOnly: Bool
+    private let key: SHA256.Digest
+    private var enabled = true
+    private var uploading = false
+    private var tickets = [String: (path: String, until: Date)]()
+    private let expires = Date().addingTimeInterval(1800)
+    var available: Bool { enabled && Date() < expires }
+
+    init(store: FileStore, readOnly: Bool, code: String) {
+        self.store = store
+        self.readOnly = readOnly
+        key = SHA256.hash(data: Data(code.utf8))
+    }
+
+    func revoke() { enabled = false; tickets.removeAll() }
+
+    func handle(_ request: HTTPRequest, origin: String) async -> HTTPResponse {
+        var headers: HTTPHeaders = [.cacheControl: "no-store", .contentType: "application/json",
+            HTTPHeader("X-Content-Type-Options"): "nosniff", HTTPHeader("Content-Security-Policy"): "sandbox; default-src 'none'",
+            HTTPHeader("Cross-Origin-Resource-Policy"): "same-origin", HTTPHeader("Referrer-Policy"): "no-referrer"]
+        func failure(_ status: HTTPStatusCode) -> HTTPResponse {
+            headers[.connection] = "close"
+            return HTTPResponse(statusCode: status, headers: headers)
+        }
+        guard available else { return failure(.locked) }
+        let action = String(request.path.dropFirst("/api/files/".count))
+        let path = request.query["path"] ?? ""
+        guard request.headers[.transferEncoding] == nil,
+              let length = Int(request.headers[.contentLength] ?? "0"), length >= 0,
+              length == 0 || action == "upload",
+              request.query.count <= 2 else { return failure(.badRequest) }
+        do {
+            if action == "download", request.method == .GET {
+                guard let token = request.query["ticket"], let grant = tickets.removeValue(forKey: token),
+                      grant.until > Date() else { return failure(.forbidden) }
+                let (handle, size, name) = try store.read(grant.path)
+                let safe = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "download"
+                headers[.contentType] = "application/octet-stream"
+                headers[HTTPHeader("Content-Disposition")] = "attachment; filename*=UTF-8''\(safe)"
+                let bytes = OpenFileBytes(handle: handle, share: self, remaining: size)
+                return HTTPResponse(statusCode: .ok, headers: headers,
+                                    body: HTTPBodySequence(from: bytes, count: size, suggestedBufferSize: 65536))
+            }
+            guard let code = request.headers[HTTPHeader("X-HomePad-Key")], code.utf8.count <= 64,
+                  SHA256.hash(data: Data(code.utf8)) == key else { return failure(.forbidden) }
+            if action == "list", request.method == .GET {
+                struct Listing: Encodable {
+                    let entries: [FileStore.Entry]
+                    let free: Int
+                    let readOnly: Bool
+                }
+                let listing = try Listing(entries: store.list(path), free: store.free(), readOnly: readOnly)
+                return try HTTPResponse(statusCode: .ok, headers: headers, body: JSONEncoder().encode(listing))
+            }
+            guard request.headers[HTTPHeader("Origin")] == origin else { return failure(.forbidden) }
+            if action == "ticket", request.method == .POST {
+                tickets = tickets.filter { $0.value.until > Date() }
+                guard tickets.count < 16 else { return failure(.tooManyRequests) }
+                _ = try store.read(path)
+                let token = UUID().uuidString
+                tickets[token] = (path, Date().addingTimeInterval(30))
+                return try HTTPResponse(statusCode: .ok, headers: headers, body: JSONEncoder().encode(["ticket": token]))
+            }
+            guard !readOnly else { return failure(.forbidden) }
+            guard !uploading else { return failure(.conflict) }
+            if action == "upload", request.method == .PUT {
+                guard request.headers[.contentLength] != nil else { return failure(.lengthRequired) }
+                uploading = true
+                defer { uploading = false }
+                try await upload(path, length: length, body: request.bodySequence)
+            } else {
+                guard request.method == .POST, action != "upload" else { return failure(.methodNotAllowed) }
+                if action == "delete", request.headers[HTTPHeader("X-HomePad-Confirm")] != "delete" {
+                    return failure(.forbidden)
+                }
+                try store.change(action, path: path, newName: request.query["name"])
+            }
+            return HTTPResponse(statusCode: .noContent, headers: headers)
+        } catch FileIssue.invalid { return failure(.badRequest) }
+        catch FileIssue.missing { return failure(.notFound) }
+        catch FileIssue.conflict { return failure(.conflict) }
+        catch FileIssue.oversized { return failure(.payloadTooLarge) }
+        catch FileIssue.capacity { return failure(HTTPStatusCode(507, phrase: "Insufficient Storage")) }
+        catch { return failure(.internalServerError) }
+    }
+
+    private func upload(_ path: String, length: Int, body: HTTPBodySequence) async throws {
+        guard length <= FileStore.maxUpload else { throw FileIssue.oversized }
+        guard try store.free() >= length + FileStore.reserve else { throw FileIssue.capacity }
+        let (dir, name) = try store.parent(path)
+        let fd = dir.fileDescriptor
+        var info = stat()
+        guard fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) != 0, errno == ENOENT else { throw FileIssue.conflict }
+        try store.checkRoom(for: path)
+        let staging = store.root.fileDescriptor
+        let temporary = ".homepad-" + UUID().uuidString
+        let raw = openat(staging, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        guard raw >= 0 else { throw FileIssue.unavailable }
+        let file = FileHandle(fileDescriptor: raw, closeOnDealloc: true)
+        defer { withExtendedLifetime(dir) { _ = unlinkat(staging, temporary, 0) } }
+        var received = 0
+        for try await chunk in body {
+            try Task.checkCancellation()
+            guard available, chunk.count <= length - received else { throw FileIssue.invalid }
+            try file.write(contentsOf: chunk)
+            received += chunk.count
+        }
+        try file.close()
+        try Task.checkCancellation()
+        guard available, received == length else { throw FileIssue.invalid }
+        guard renameatx_np(staging, temporary, fd, name, UInt32(RENAME_EXCL)) == 0 else { throw FileIssue.conflict }
+    }
+}

@@ -44,6 +44,43 @@ public struct Listener: Equatable {
     public var uptime: Int { active == nil ? 0 : Int(ProcessInfo.processInfo.systemUptime - started) }
     public init() {}
 
+    @Published public private(set) var fileCode: String?
+    private var share: FileShare?
+    private var expiry: Task<Void, Never>?
+
+    public func enableFiles(folder: URL? = nil) throws {
+        guard active != nil, share == nil else { throw FileIssue.unavailable }
+        let store = try folder.map { try FileStore(directory: $0, scoped: true) } ?? FileStore.local()
+        enableFiles(store: store, readOnly: folder != nil)
+    }
+
+    func enableFiles(store: FileStore, readOnly: Bool) {
+        let code = Data(SymmetricKey(size: .bits128).withUnsafeBytes { Array($0.prefix(9)) }).base64EncodedString()
+        share = FileShare(store: store, readOnly: readOnly, code: code)
+        fileCode = code
+        record("File sharing enabled for 30 minutes")
+        expiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1800)) } catch { return }
+            await self?.disableFiles()
+        }
+    }
+
+    public func disableFiles() async {
+        expiry?.cancel()
+        guard let previous = share else { return }
+        share = nil
+        fileCode = nil
+        record("File sharing disabled")
+        await previous.revoke()
+    }
+
+    private func files(_ request: HTTPRequest, ticket: Int) async -> HTTPResponse {
+        guard ticket == generation, let active, let share else { return HTTPResponse(statusCode: .locked) }
+        let response = await share.handle(request, origin: active.url)
+        if request.method != .GET, response.statusCode == .noContent { record("File change completed") }
+        return response
+    }
+
     private func record(_ message: String) {
         logs.insert(Date().formatted(date: .omitted, time: .standard) + "  " + message, at: 0)
         logs = Array(logs.prefix(80))
@@ -58,6 +95,7 @@ public struct Listener: Equatable {
         server = nil
         worker = nil
         previous?.cancel()
+        await disableFiles()
         await listener?.stop()
         await previous?.value
         if listener != nil { record("Listener stopped") }
@@ -70,7 +108,7 @@ public struct Listener: Equatable {
         await stop()
         guard ticket == generation else { throw CancellationError() }
         let address = try sockaddr_in.inet(ip4: spec.ip, port: spec.port)
-        let http = HTTPServer(config: .init(address: address, timeout: 5, sharedRequestReplaySize: 0, logger: .disabled))
+        let http = HTTPServer(config: .init(address: address, timeout: 1800, sharedRequestBufferSize: 65536, sharedRequestReplaySize: 0, logger: .disabled))
         let credential = "Basic " + Data("\(Self.username):\(password)".utf8).base64EncodedString()
         let digest = SHA256.hash(data: Data(credential.utf8))
         guard let resource = Bundle.module.url(forResource: "dashboard", withExtension: "html") else {
@@ -88,6 +126,9 @@ public struct Listener: Equatable {
             guard header.utf8.count < 256, SHA256.hash(data: Data(header.utf8)) == digest else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
             }
+            if request.path.hasPrefix("/api/files/") {
+                return await self?.files(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
+            }
             guard request.method == .GET, request.headers[.transferEncoding] == nil,
                   (request.headers[.contentLength] ?? "0") == "0", request.query.isEmpty else {
                 return HTTPResponse(statusCode: .badRequest)
@@ -101,6 +142,7 @@ public struct Listener: Equatable {
             if generation == ticket {
                 active = nil
                 server = nil
+                await disableFiles()
                 record("Listener ended. Check Wi-Fi and port.")
             }
         }

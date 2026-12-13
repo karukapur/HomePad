@@ -18,3 +18,12 @@ GitHub showed November or December 2026 pushes for the projects below. Estimates
 * Remote (2–10 days). tailscale/tailscale BSD-3-Clause Go core is distinct from the iPad app. Test that companion first. Binding currently excludes VPN addresses. apple/swift-nio-ssh Apache-2.0 Swift 6.1 iOS 13+ provides protocol machinery, still needs server policy, keys and SFTP subsystem. holzschu/network_ios BSD-3-Clause provides iOS client commands via XCFramework, not a server.
 * Compatibility (10–30 days). ish-app/ish Xcode emulator requires filesystem and CPU integration, unclear aggregate SPDX. utmapp/UTM Apache-2.0 frontend iOS 15+ includes separately licensed QEMU components. Only interpretation fits this scope. Memory and energy make both poor defaults.
 * Inference (3–10 days). ggml-org/llama.cpp MIT C/C++ with Apple builds vs ml-explore/mlx-swift MIT Swift 6.3 iOS 17+ Metal. Gate on model terms, device memory and sustained thermal tests. No model downloads in MVP.
+
+## Personal NAS, December 2026
+
+|Feature|Integration / new days|Decision|
+|---|---|---|
+|Files UI|1–2 / 4|Adapt GPLv3 Homedroid dashboard.html (files section, drawFiles, nextUpload), retain sorting, markup, icons and progress events. Drop Android jobs and overwrite.|
+|Storage|2–4 / 6|K/FileBrowser.kt relies on JVM FileRoot/Path. Reuse the root and entry model. Use Darwin descriptor-relative operations and Foundation instead of adding apple/swift-system (Apache 2) or porting JVM filesystem code. Apple's directory picker provides temporary security scope. External access limited to read-only local files.|
+|Streaming and authorization|2 / 10+|Pinned MIT FlyingFox body sequences with FileHandle adapter for already-open files, no path reopen. Extend existing Basic with short-lived iPad permission and single-use download links. Avoid ambient write cookies.|
+|WebDAV|5+ / 20+|Defer. swisspol/GCDWebServer (BSD per README) archived, its DAV listener would need independent access controls and filesystem adaptation. Isvvc/WebDAV-Swift is client-side. No protocol reimplementation.|
