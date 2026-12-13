@@ -17,6 +17,57 @@ final class SecureTests: XCTestCase {
     }
 
     #if os(macOS)
+    @MainActor private func soak(server: DashboardService, spec: Listener, password: String, identity: SecIdentity, seconds: Int) async throws {
+        guard (10...86400).contains(seconds) else { throw URLError(.badURL) }
+        let process = ProcessInfo.processInfo
+        let start = process.systemUptime
+        var calls = 0, cycles = 0, peakHeat = 0
+        var samples = [UInt64]()
+        let input = Data(#"{"inputs":{"x":7}}"#.utf8)
+        repeat {
+            if cycles > 0 {
+                try await server.start(spec, password: password, identity: identity) {
+                    Device(model: "Soak", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)
+                }
+            }
+            XCTAssertEqual(server.active, spec)
+            await server.loadModel(cpuOnly: true)
+            server.allowWorkerAccess()
+            let worker = try Worker(endpoint: spec, fingerprint: server.certificateHash, password: XCTUnwrap(server.codes[.worker]))
+            for _ in 0..<20 {
+                let response = try await worker.send(input)
+                let object = try JSONSerialization.jsonObject(with: response) as? [String: Any]
+                XCTAssertNotNil(object?["result"])
+                peakHeat = max(peakHeat, process.thermalState.rawValue)
+                calls += 1
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            server.pressure()
+            XCTAssertTrue(server.codes.isEmpty)
+            if cycles % 5 == 0 {
+                do { _ = try await worker.send(input); XCTFail("pressure left grant alive") } catch {}
+            }
+            cycles += 1
+            var info = mach_task_basic_info()
+            var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
+            let status = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+                }
+            }
+            XCTAssertEqual(status, KERN_SUCCESS)
+            samples.append(info.resident_size)
+            if process.systemUptime - start >= Double(seconds) { break }
+            await server.stop()
+            XCTAssertNil(server.active)
+            do { _ = try await worker.send(input); XCTFail("listener still reachable") } catch {}
+        } while true
+        let warm = samples[min(3, samples.count-1)]
+        print("Soak seconds", process.systemUptime-start, "cycles", cycles, "requests", calls, "peak thermal", peakHeat,
+              "RSS warm/peak/end", warm, samples.max()!, samples.last!)
+        XCTAssertLessThan(samples.last!, warm + 64 * 1048576, "Investigate sustained RSS growth with Instruments")
+    }
+
     @MainActor func testHTTPS() async throws {
         guard #available(macOS 15, *), let root = ProcessInfo.processInfo.environment["HP_TLS_TEST"] else {
             throw XCTSkip("Run scripts/test-https.sh on macOS 15+")
@@ -52,6 +103,9 @@ final class SecureTests: XCTestCase {
             try process.run()
             while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
             XCTAssertEqual(String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), String(status))
+        }
+        if let raw = ProcessInfo.processInfo.environment["HP_SOAK_SECONDS"], let seconds = Int(raw) {
+            try await soak(server: server, spec: spec, password: password, identity: identity, seconds: seconds)
         }
         let untrusted = Process()
         untrusted.executableURL = URL(fileURLWithPath: "/usr/bin/curl")

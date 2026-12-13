@@ -28,3 +28,9 @@ Nominal thermal state at every trial boundary. CPU ran first. Process footprint 
 To reproduce, build with DEBUG as in IMPLEMENTATION_STATUS. Copy the verified file using devicectl device copy to with appDataContainer, the installed bundle ID and destination tmp/HomePad-2e8040ce-profile.gguf. Launch with --check-native-services --profile-smol --wait-for-trace and attach Metal System Trace to the new PID within 15 seconds. Keep console output and traces private.
 
 A separate xctrace Metal System Trace recording attached to HomePad PID 1152 before decoding. The metal-gpu-intervals export contained 768 Compute Command intervals for this process on the Compute channel, excluding 193 Blit Command intervals. The metal-object-label export recorded ggml_metal in the same window. This is physical GPU activity during the inference workload. It does not establish that all operations ran on Metal. The first trace started too late and was excluded. Raw system traces stay local.
+
+### Recovery soak
+
+Run `HP_SOAK_SECONDS=3600 sh scripts/test-https.sh --filter SecureTests.testHTTPS` on macOS 15+ with OpenSSL 3. Accepts 10–86400 seconds. Each cycle reloads the scalar demo, serves 20 predictions over pinned HTTPS, injects service pressure, checks revocation, stops and reconnects a new listener. Deliberate failed authentication runs every fifth cycle to stay under the login budget. The initial every-cycle trial hit the intended rate limit after 45 s. Production limits unchanged.
+
+Host sample 124.33 s, 28 cycles, 560 predictions, peak reported thermal nominal. Resident bytes after four cycles 37044224, maximum 40026112, end 38469632. The 64 MiB growth guard is a regression tripwire. It cannot rule out leaks. No simulated path switch or physical memory warning. Run hours-long Instruments Allocations and Leaks on hardware and interrupt Wi-Fi independently.
