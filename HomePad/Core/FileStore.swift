@@ -154,14 +154,23 @@ struct OpenFileBytes: AsyncBufferedSequence, AsyncBufferedIteratorProtocol {
     let handle: FileHandle
     let share: FileShare
     var remaining: Int
+    var offset = 0
+    var playbackTicket: String? = nil
     func makeAsyncIterator() -> Self { self }
     mutating func next() async throws -> UInt8? { try await nextBuffer(suggested: 1)?.first }
     mutating func nextBuffer(suggested count: Int) async throws -> Data? {
         if remaining == 0 { return nil }
         try Task.checkCancellation()
-        guard await share.available, let data = try handle.read(upToCount: Swift.min(count, remaining)),
-              !data.isEmpty else { throw FileIssue.unavailable }
-        remaining -= data.count
+        guard await share.permitsStream(playbackTicket) else { throw FileIssue.unavailable }
+        let length = Swift.min(count, remaining, 65536)
+        var data = Data(count: length)
+        let bytes = data.withUnsafeMutableBytes { buffer in
+            pread(handle.fileDescriptor, buffer.baseAddress, length, off_t(offset))
+        }
+        guard bytes > 0 else { throw FileIssue.unavailable }
+        data.count = bytes
+        offset += bytes
+        remaining -= bytes
         return data
     }
 }

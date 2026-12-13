@@ -1147,6 +1147,14 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 .scriptBar h2, #scriptLogin h2, #scriptLogin p, .scriptGrid h2, .scriptGrid h3 { margin:0 }
 #scriptLogin .row { flex-wrap:wrap }
 #scriptLogin input { width:min(100%, 20rem) }
+#player { margin-bottom:16px }
+#playing { overflow-wrap:anywhere; min-width:0 }
+#playback :is(video,audio) { width:100%; max-height:50vh; display:block }
+#mediaStatus:empty { display:none }
+.ftable .acts { opacity:1 }
+.ftable .acts .btn.icon, #closePlayer { min-width:44px; min-height:44px }
+.ftable .c-acts { width:164px }
+@media (max-width:640px) { .ftable .c-acts { width:1% } }
 </style>
 </head>
 <body>
@@ -1316,6 +1324,10 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <button class="btn primary" data-act="pickFiles"><svg class="i"><use href="#i-upload"/></svg>Upload</button>
         <input type="file" id="fPick" multiple class="hidden">
       </div>
+      <section id="player" class="card pad stack" aria-label="Media player" hidden>
+        <div class="row"><strong id="playing" class="grow"></strong><button class="btn" id="closePlayer">Close player</button></div>
+        <div id="playback"></div><p class="hint" id="mediaStatus" role="status"></p>
+      </section>
       <div class="card drop" id="fBox">
         <div class="crumbs" id="fCrumbs"></div>
         <table class="ftable">
@@ -1394,6 +1406,7 @@ function navigate() {
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
+  if (tab !== 'files') closePlayer();
   if (tab === 'deploys') $('#reloadSites').click();
 }
 $('.nav').onclick = () => menu(false);
@@ -1405,6 +1418,7 @@ function catalogueEntries(state) {
   const files = state.files;
   return [
     ['Personal NAS','Native','Browse, upload and download files. Choose the shared folder on iPad.', 'files',files,'folder'],
+    ['Media playback','Native','Play audio and video from the shared folder using your browser controls.', 'files',files,'play'],
     ['Static websites','Native','Deploy a copy from writable HomePad Files. View and manage site listeners.', 'deploys',
       state.sites+' running · '+(files==='Read and write'?'Deployment enabled':'Share HomePad Files to deploy'),'deploy'],
     ['MicroPython','Embedded runtime','Run Python with a fresh snapshot of iPad readings.', 'scripts',state.scripts,'terminal'],
@@ -1414,6 +1428,8 @@ function catalogueEntries(state) {
     ['Tailscale','External integration','Requires a separate VPN app. HomePad supports local Wi-Fi only.'],
     ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
     ['Local language models','Experimental','Under evaluation. No model or inference engine is installed.'],
+    ['Database server','Unsupported','No network database listener is installed.'],
+    ['Multi-device management','Unsupported','Manage each iPad separately. Cluster pairing is unavailable.'],
     ['SSH and SFTP','Unsupported','No SSH server is bundled. Use Files for local transfers.'],
     ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
     ...upstreamApps.map(([id,name])=>[name,'Unsupported','The Homedroid package for '+id+' needs an Android or Linux runtime.'])
@@ -1484,7 +1500,44 @@ const join = (...parts) => parts.filter(Boolean).join('/');
 const KINDS = {video: /\.(mp4|m4v|mkv|webm|mov|avi|ts|wmv)$/i, image: /\.(jpe?g|png|gif|webp|avif|heic|bmp|svg)$/i, audio: /\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i, archive: /\.(zip|tar|gz|tgz|xz|7z|rar|iso|apk)$/i};
 const kind = name => Object.keys(KINDS).find(k => KINDS[k].test(name)) || 'file';
 const dateFmt = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+let playerToken = '';
+function closePlayer() {
+  if (!playerToken) return;
+  const media = $('#playback').firstChild;
+  media.onerror = null;
+  media.pause();
+  media.removeAttribute('src');
+  media.load();
+  $('#playback').replaceChildren();
+  $('#playing').textContent = '';
+  $('#player').hidden = true;
+  fetch('/api/files/unplay?ticket='+encodeURIComponent(playerToken),{
+    method:'POST',headers:{'X-HomePad-Key':files.key},keepalive:true
+  }).catch(()=>{});
+  playerToken = '';
+}
+$('#closePlayer').onclick = closePlayer;
+async function playFile(path, name) {
+  closePlayer();
+  const grant = files.key;
+  const {ticket,type} = await fileRequest('play',path);
+  if (grant !== files.key || location.hash !== '#files') return;
+  playerToken = ticket;
+  const media = document.createElement(type.startsWith('video/')?'video':'audio');
+  media.controls = true;
+  media.playsInline = true;
+  media.setAttribute('aria-label',name);
+  $('#playing').textContent = name;
+  $('#mediaStatus').textContent = '';
+  media.onerror = () => { $('#mediaStatus').textContent = 'Check sharing on your iPad or download the file to play it locally.'; };
+  media.src = '/api/files/stream?ticket='+encodeURIComponent(ticket);
+  $('#playback').replaceChildren(media);
+  $('#player').hidden = false;
+  $('#player').scrollIntoView({block:'nearest'});
+  media.play().catch(()=>{ if (!media.error && playerToken===ticket) $('#mediaStatus').textContent = 'Press play to start.'; });
+}
 function disconnectFiles() {
+  closePlayer();
   files.key = files.path = $('#fileCode').value = '';
   files.entries = [];
   $('#browser').hidden = true;
@@ -1543,6 +1596,7 @@ function drawFiles() {
         <td class="c-size">${e.dir ? '' : bytes(e.size)}</td>
         <td class="c-date">${dateFmt.format(e.modified)}</td>
         <td class="c-acts"><div class="acts">
+        ${!e.dir && e.size>0 && /\.(mp4|webm|mp3|m4a|wav|ogg)$/i.test(e.name) ? `<button class="btn ghost sm icon" data-act="play" data-path="${esc(p)}" aria-label="Play ${esc(e.name)}" title="Play">${icon('play')}</button>`:''}
         ${files.readOnly?'':`<button class="btn ghost sm icon" data-act="rename" data-path="${esc(p)}" aria-label="Rename" title="Rename">${icon('edit')}</button>
         <button class="btn ghost sm icon" data-act="delete" data-path="${esc(p)}" aria-label="Delete" title="Delete">${icon('trash')}</button>`}
         </div></td></tr>`;
@@ -1605,6 +1659,7 @@ $('#browser').onclick = event => {
   fileTask(async () => {
     const base = path?.split('/').pop();
     if (act === 'cd') return loadFiles(path);
+    if (act === 'play') return playFile(path,base);
     if (act === 'download') {
       const {ticket} = await fileRequest('ticket',path);
       const link = document.createElement('a');

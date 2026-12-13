@@ -11,7 +11,7 @@ const fs = require('node:fs');
     await page.goto(process.env.HOMEPAD_FIXTURE_URL);
     await page.click('[data-tab="catalogue"]');
     await page.getByText('Personal NAS',{exact:true}).waitFor();
-    assert.equal(await page.locator('#modApps article:has(a)').count(),5);
+    assert.equal(await page.locator('#modApps article:has(a)').count(),6);
     await page.selectOption('#catalogueFilter','Unsupported');
     await page.getByText('Jellyfin',{exact:true}).waitFor();
     assert.equal(await page.locator('#modApps a').count(),0);
@@ -61,6 +61,30 @@ const fs = require('node:fs');
     page.once('dialog', d => d.accept());
     await page.click('[data-act="delete"]');
     await page.getByText('This folder is empty.').waitFor();
+    // Two seconds of silent 8 kHz mono PCM, decoded by Chrome.
+    const wav = Buffer.alloc(32044);
+    wav.write('RIFF'); wav.writeUInt32LE(32036,4); wav.write('WAVEfmt ',8);
+    wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+    wav.writeUInt32LE(8000,24); wav.writeUInt32LE(16000,28); wav.writeUInt16LE(2,32);
+    wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(32000,40);
+    await page.setInputFiles('#fPick',{name:'sample.wav',mimeType:'audio/wav',buffer:wav});
+    await page.click('[data-act="play"]');
+    await page.waitForFunction(()=>document.querySelector('#player audio')?.duration===2);
+    await page.locator('#player audio').evaluate(async el=>{
+      el.currentTime=1;
+      await el.play();
+    });
+    await page.waitForFunction(()=>document.querySelector('#player audio').currentTime>1.1);
+    await page.click('#closePlayer');
+    assert.ok(await page.locator('#player').isHidden());
+    if (process.env.HOMEPAD_TEST_MP4) {
+      await page.setInputFiles('#fPick',{name:'sample.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(process.env.HOMEPAD_TEST_MP4)});
+      await page.getByRole('button',{name:'Play sample.mp4'}).click();
+      await page.waitForFunction(()=>document.querySelector('#player video')?.videoWidth>0);
+      await page.locator('#player video').evaluate(async el=>{ el.currentTime=1; await el.play(); });
+      await page.waitForFunction(()=>document.querySelector('#player video').currentTime>1.1);
+      await page.click('#closePlayer');
+    }
     const folder = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'hp-example-'));
     try {
       fs.mkdirSync(folder+'/assets');

@@ -121,7 +121,7 @@ public struct Listener: Equatable {
     private func files(_ request: HTTPRequest, ticket: Int) async -> HTTPResponse {
         guard ticket == generation, let active, let share else { return HTTPResponse(statusCode: .locked) }
         let response = await share.handle(request, origin: active.url)
-        if request.method != .GET, response.statusCode == .noContent { record("File change completed") }
+        if request.method != .GET, request.path != "/api/files/unplay", response.statusCode == .noContent { record("File change completed") }
         return response
     }
 
@@ -218,7 +218,7 @@ public struct Listener: Equatable {
     private func respond(_ path: String, _ html: Data, _ sample: @MainActor () -> Device, _ ticket: Int) throws -> HTTPResponse {
         guard let active, ticket == generation else { return HTTPResponse(statusCode: .serviceUnavailable) }
         var headers: HTTPHeaders = [.contentType: "application/json", .cacheControl: "no-store",
-            HTTPHeader("Content-Security-Policy"): "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            HTTPHeader("Content-Security-Policy"): "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'",
             HTTPHeader("X-Content-Type-Options"): "nosniff", HTTPHeader("Cross-Origin-Resource-Policy"): "same-origin"]
         if path == "/" {
             record("Dashboard opened")

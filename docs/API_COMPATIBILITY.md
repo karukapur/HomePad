@@ -46,3 +46,9 @@ Separate site listeners support GET and HEAD only. Directory URLs use index.html
 ## Scripts
 
 GET /api/scripts returns running, optional scheduled job, remaining seconds and up to ten history entries, newest first. Basic authentication and X-HomePad-Script-Key are required. POST additionally requires the dashboard Origin and a JSON body such as `{"language":"python","source":"print(status)","minutes":0}`. Use command for a single utility or `{"language":"stop","source":"","minutes":0}` to cancel. Supported intervals are 0 (once), 1, 5 and 15 minutes. Success returns current state. Poll GET for completion. Invalid input returns 400, wrong key or origin 403, occupied runner 409 and disabled access 423. Scripts are limited to 8192 UTF-8 bytes and request bodies to 32768 bytes.
+
+## Catalogue and playback
+
+The overview includes catalogue fields files, scripts, sites (running count) and interval (minutes). The browser combines these with bundled capability metadata. No package installation endpoint exists.
+
+Use authenticated POST /api/files/play?path=… with the file key and matching Origin. A supported nonempty file returns a playback ticket and media type. GET /api/files/stream?ticket=… accepts Basic login, the same socket peer and an active playback ticket. It returns 200 for full playback, 206 for a single byte range and 416 for invalid or unsatisfiable ranges. POST /api/files/unplay?ticket=… with the original file key and Origin releases the ticket. Playback tickets cannot download other files. Existing download tickets remain single-use.

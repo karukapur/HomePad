@@ -95,3 +95,15 @@ Use isolated local Wi-Fi only. HomePad does not offer remote HTTPS, Tailscale co
 ## App catalogue
 
 Open **App catalogue** in the dashboard. The default filter shows supported services with live iPad status and links to their controls. Search by name or feature. Choose **All entries** to include capability assessments and the 21 upstream Homedroid packages. Unavailable entries have no install or launch action. File and script permissions remain on the iPad.
+
+## Play music and video
+
+Share a folder on the iPad, then connect in **Files**. Select the play icon next to a nonempty MP4, WebM, MP3, M4A, WAV or OGG file. Selecting the filename still downloads it. Playback works for read-only shares too. Use the browser controls to seek. The browser must support the file’s codecs. HomePad streams the original bytes without transcoding.
+
+Only one player per client IP can request more data at a time, with up to eight client IPs per share. Closing the player releases its ticket when the iPad receives the close request. Stop sharing on the iPad to revoke all streams. A browser may still play bytes already buffered. Keep playback URLs private. Use only test media on isolated Wi-Fi.
+
+The optional Chrome test includes a generated WAV. For video coverage also set HOMEPAD_TEST_MP4 to a local browser-compatible test video longer than two seconds.
+
+The signed iPad development build was checked with a temporary loopback test harness. It exercised dashboard and catalogue delivery, a byte-range response from a synthetic media file, share revocation, two scheduled MicroPython results one minute apart and an infinite-loop timeout. The harness was removed for the normal build. This check did not exercise remote connectivity or media decoding over physical Wi-Fi.
+
+Chrome on macOS verified catalogue search, launch links, disabled package entries, WAV and H.264 MP4 playback and seeking against the loopback server. The normal signed app was installed and launched on the physical iPad after removing the diagnostic harness.

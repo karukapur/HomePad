@@ -8,6 +8,7 @@ actor FileShare {
     private let key: SHA256.Digest
     private var enabled = true
     private var uploading = false
+    private var players = [String: Playback]()
     private var tickets = [String: (path: String, until: Date)]()
     private let expires = Date().addingTimeInterval(1800)
     var available: Bool { enabled && Date() < expires }
@@ -18,7 +19,13 @@ actor FileShare {
         key = SHA256.hash(data: Data(code.utf8))
     }
 
-    func revoke() { enabled = false; tickets.removeAll() }
+    func permitsStream(_ ticket: String?) -> Bool {
+        guard available else { return false }
+        guard let ticket else { return true } // Ordinary authenticated download.
+        return players[ticket] != nil
+    }
+
+    func revoke() { enabled = false; tickets.removeAll(); players.removeAll() }
 
     func handle(_ request: HTTPRequest, origin: String) async -> HTTPResponse {
         var headers: HTTPHeaders = [.cacheControl: "no-store", .contentType: "application/json",
@@ -36,6 +43,12 @@ actor FileShare {
               length == 0 || action == "upload",
               request.query.count <= 2 else { return failure(.badRequest) }
         do {
+            if action == "stream", request.method == .GET {
+                guard case let .ip4(peer, _) = request.remoteAddress,
+                      let id = request.query["ticket"], let player = players[id], player.peer == peer
+                else { return failure(.forbidden) }
+                return player.response(request, headers: headers, share: self, ticket: id)
+            }
             if action == "download", request.method == .GET {
                 guard let token = request.query["ticket"], let grant = tickets.removeValue(forKey: token),
                       grant.until > Date() else { return failure(.forbidden) }
@@ -59,6 +72,22 @@ actor FileShare {
                 return try HTTPResponse(statusCode: .ok, headers: headers, body: JSONEncoder().encode(listing))
             }
             guard request.headers[HTTPHeader("Origin")] == origin else { return failure(.forbidden) }
+            if action == "play", request.method == .POST {
+                guard case let .ip4(peer, _) = request.remoteAddress else { return failure(.forbidden) }
+                let player = try Playback(store: store, path: path, peer: peer)
+                players = players.filter { $0.value.peer != peer }
+                guard players.count < 8 else { return failure(.tooManyRequests) }
+                let token = UUID().uuidString
+                players[token] = player
+                return try HTTPResponse(statusCode: .ok, headers: headers,
+                                        body: JSONEncoder().encode(["ticket": token, "type": player.type]))
+            }
+            if action == "unplay", request.method == .POST {
+                guard let id = request.query["ticket"], let player = players[id],
+                      case let .ip4(peer, _) = request.remoteAddress, player.peer == peer else { return failure(.notFound) }
+                players.removeValue(forKey: id)
+                return HTTPResponse(statusCode: .noContent, headers: headers)
+            }
             if action == "ticket", request.method == .POST {
                 tickets = tickets.filter { $0.value.until > Date() }
                 guard tickets.count < 16 else { return failure(.tooManyRequests) }

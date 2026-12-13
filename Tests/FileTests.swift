@@ -82,6 +82,38 @@ final class FileTests: XCTestCase {
         code = try XCTUnwrap(server.fileCode)
         try await call("list", 200)
         try await call("mkdir?path=blocked", 403)
+        let clip = root.appendingPathComponent("clip.mp4")
+        let content = Data((0...255).map(UInt8.init))
+        try content.write(to: clip)
+        try await call("play?path=clip.mp4", 403, origin: "http://example.org")
+        try await call("play?path=escape%2Fclip.mp4", 404)
+        let grant = try await call("play?path=clip.mp4", 200)
+        let token = try XCTUnwrap(JSONDecoder().decode([String:String].self, from: grant)["ticket"])
+        try await call("download?ticket=" + token, 403)
+        try await call("stream?ticket=unknown", 403)
+        try Data([0]).write(to: clip, options: .atomic)
+        @MainActor func readRange(_ range: String, _ expected: Int, _ bytes: Data = Data()) async throws {
+            var req = URLRequest(url: URL(string: spec.url + "/api/files/stream?ticket=" + token)!)
+            req.setValue("Basic " + Data("admin:admin".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+            req.setValue(range, forHTTPHeaderField: "Range")
+            let (data,response) = try await session.data(for: req)
+            let http = response as! HTTPURLResponse
+            XCTAssertEqual(http.statusCode, expected)
+            XCTAssertEqual(data, bytes)
+            if expected == 206 {
+                XCTAssertEqual(http.value(forHTTPHeaderField: "Content-Type"), "video/mp4")
+                XCTAssertEqual(http.value(forHTTPHeaderField: "Content-Range"), "bytes \(bytes.first!)-\(bytes.last!)/256")
+            }
+        }
+        try await readRange("bytes=0-1", 206, content.prefix(2))
+        try await readRange("bytes=248-", 206, content.suffix(8))
+        try await readRange("bytes=-5", 206, content.suffix(5))
+        try await readRange("bytes=250-999", 206, content.suffix(6))
+        for invalid in ["bytes=256-", "bytes=3-2", "bytes=0-2,4-6", "bytes=-0", "bytes=9999999999999999999999-"] {
+            try await readRange(invalid, 416)
+        }
+        await server.disableFiles()
+        try await readRange("bytes=0-1", 423)
         await server.stop()
         XCTAssertNil(server.fileCode)
     }
