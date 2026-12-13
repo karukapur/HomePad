@@ -42,6 +42,19 @@ public struct Listener: Equatable {
     private var worker: Task<Void, Never>?
     private var generation = 0
     public var uptime: Int { active == nil ? 0 : Int(ProcessInfo.processInfo.systemUptime - started) }
+    public let scripts = Scripts()
+    private var deviceSample: (@MainActor () -> Device)?
+
+    public func enableScripts() {
+        guard active != nil, let deviceSample else { return }
+        scripts.enable { [weak self] in (deviceSample(), self?.uptime ?? 0) }
+    }
+
+    private func scriptRequest(_ request: HTTPRequest, ticket: Int) async -> HTTPResponse {
+        guard ticket == generation, let active else { return HTTPResponse(statusCode: .locked) }
+        return await scripts.handle(request, origin: active.url)
+    }
+
     private let sites: Websites
     public convenience init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -107,6 +120,8 @@ public struct Listener: Equatable {
 
     public func stop() async {
         generation += 1
+        scripts.disable()
+        deviceSample = nil
         desired = nil
         active = nil
         let previous = worker
@@ -144,6 +159,9 @@ public struct Listener: Equatable {
             guard header.utf8.count < 256, SHA256.hash(data: Data(header.utf8)) == digest else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
             }
+            if request.path == "/api/scripts" {
+                return await self?.scriptRequest(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
+            }
             if request.path == "/api/deploys" || request.path.hasPrefix("/api/deploys/") {
                 return await self?.deploy(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
             }
@@ -161,6 +179,8 @@ public struct Listener: Equatable {
             do { try await http.run() }
             catch { if generation == ticket { record("Listener failed") } }
             if generation == ticket {
+                scripts.disable()
+                deviceSample = nil
                 active = nil
                 server = nil
                 await stopWebsites()
@@ -172,6 +192,7 @@ public struct Listener: Equatable {
             try await http.waitUntilListening(timeout: 3)
             guard generation == ticket, server != nil else { throw CancellationError() }
             started = ProcessInfo.processInfo.systemUptime
+            deviceSample = device
             active = spec
             record("Dashboard listening on port \(spec.port)")
         } catch {
@@ -190,7 +211,10 @@ public struct Listener: Equatable {
             headers[.contentType] = "text/html; charset=utf-8"
             return HTTPResponse(statusCode: .ok, headers: headers, body: html)
         }
-        let services = [["name": name, "state": "running", "id": id]] + sites.services()
+        var services = [["name": name, "state": "running", "id": id]] + sites.services()
+        if scripts.code != nil {
+            services.append(["name": "Scripts", "state": scripts.running ? "running" : scripts.interval > 0 ? "scheduled" : "ready", "id": "scripts"])
+        }
         let data: Any
         switch path {
         case "/api/status", "/api/overview":

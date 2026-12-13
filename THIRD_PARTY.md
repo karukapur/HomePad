@@ -5,3 +5,7 @@ HomePad is GPL-3.0. The dashboard and portions of its tests derive from [Homedro
 [FlyingFox and FlyingSocks](https://github.com/swhitty/FlyingFox/tree/d7eeb6778b281b9c5705f9855db51d287faae89e), copyright 2022 Simon Whitty, unmodified MIT dependency. Keep the [full permission and warranty notice](HomePad/Core/Dashboard/FlyingFox.txt) bundled. MIT is GPLv3 compatible.
 
 The optional browser test uses unmodified [Playwright Core 1.56.1](https://github.com/microsoft/playwright/tree/v1.56.1), Apache-2.0, for Chrome automation. It is installed separately for tests only. See docs/DEPENDENCIES.md.
+
+## Embedded runtime
+
+HomePad bundles the unmodified [MicroPython WebAssembly PyScript package 1.27.0](https://www.npmjs.com/package/@micropython/micropython-webassembly-pyscript/v/1.27.0) from [MicroPython](https://github.com/micropython/micropython/tree/v1.27.0/ports/webassembly). Copyright 2013–2025 Damien P. George and contributors. See the [MIT license](HomePad/Core/Runtime/MicroPython-LICENSE) and [Emscripten notices](HomePad/Core/Runtime/Emscripten-LICENSE) distributed alongside the runtime. HomePad supplies its own worker bootstrap and Swift adapter. The Scripts view uses the existing Homedroid terminal icon and theme tokens under GPL-3.0.

@@ -5,3 +5,7 @@ See [notices](../THIRD_PARTY.md) for pinned repository URLs and terms. The full 
 Optional test-only [playwright-core 1.56.1](https://github.com/microsoft/playwright/tree/v1.56.1), Apache-2.0, drives a locally installed Chrome. Unmodified, installed outside the checkout and never shipped in the app. Apple SDK frameworks are system dependencies.
 
 The Websites tab adapts Homedroid's dashboard.html deployments navigation and depList grid at the pinned revision. It replaces archive/build controls with a static folder uploader and static routing controls. FlyingFox FileHTTPHandler is reused unchanged. The host restricts methods, paths, media types and cache policy.
+
+## MicroPython
+
+In a temporary directory run `npm pack --ignore-scripts @micropython/micropython-webassembly-pyscript@1.27.0`. The archive integrity is `sha512-DnXx4EqxgkeaFESrS3uKrL7mLMk4mRTd0mMzaOd3HUSiZUOAE7t11uLnjf3ftF87N2xm4knHnWEKcVK4IYIUDA==`. Copy package/micropython.mjs and package/micropython.wasm unchanged into HomePad/Core/Runtime. Include [upstream license](https://github.com/micropython/micropython/blob/v1.27.0/LICENSE) and [Emscripten notice](https://github.com/emscripten-core/emscripten/blob/main/LICENSE). SwiftPM copies this directory only into the app resources. No npm runtime, network fetch, custom JIT entitlement or interpreter on the client. Recheck WebKit compatibility and licenses before updating.

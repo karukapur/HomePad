@@ -15,3 +15,9 @@ FileStore anchors access at an open directory. Each path component is opened rel
 Websites persists a JSON manifest and immutable UUID-named asset copies in Library/Application Support/HomePad Websites. The writable FileShare actor copies from a non-root NAS path using the same no-follow descriptor checks. This serializes the snapshot with file changes. The manifest is replaced atomically after a successful copy. Removing a deployment leaves its NAS source intact. A hard kill during deployment may leave an unreferenced copy.
 
 Each running site owns one FlyingFox listener and worker. A site is reported running only after waitUntilListening. Ports provide separate browser origins. Site listeners have no dashboard or NAS routes. FileHTTPHandler streams assets from the immutable root. Only allowlisted public extensions are copied. The dashboard owns the upper bound on listener lifetime. Site management permissions expire with the file share, while listeners continue until explicitly stopped, network loss, app backgrounding or dashboard shutdown. Saved configurations restart stopped.
+
+## Foreground execution
+
+DashboardService owns Scripts. Only the iPad can issue a temporary independent grant. Script requests recheck that grant after awaiting the body. A single immutable scheduled job runs immediately and samples the device again on each tick. Stop cancels the timer and active interpreter. The dashboard, NAS and site listeners remain independent. Revocation also forgets history and the grant.
+
+PythonRun creates a nonpersistent WKWebView for each run. A local module worker loads bundled WebAssembly through a blob URL. Source and device JSON travel as data. There is no native message handler or NAS mount. The worker deadline is five seconds and a Swift watchdog covers WebKit startup and failure after eight seconds. The view is discarded at completion. Console output stays in the temporary script session and never enters server logs.
