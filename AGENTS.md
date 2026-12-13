@@ -1,0 +1,7 @@
+# HomePad engineering policy
+
+Before each significant feature inspect pinned HomeDroid first. Check direct reuse and thin adaptation, then search GitHub and relevant ecosystems independently. Record candidates, licenses, estimated integration and greenfield effort and rationale in docs/REUSE_DECISIONS.md. Compare iPadOS viability, license compatibility, surgical changes, dependency footprint, speed, security, reliability, maintenance, activity and tests. Choose lowest reasonable lifetime cost. Prefer unchanged dependencies, thin adapters, selective extraction, then small patches. Justify small native equivalents. Never rebuild mature protocol, crypto, scripting, inference or database engines.
+
+Before importing verify exact license and GPL compatibility, pin revisions, preserve notices and history where practical, document changes in THIRD_PARTY.md and docs/DEPENDENCIES.md. Work incrementally, compile, test, fix, document and commit each logical increment. Distinguish host, simulator and device evidence. Never publish or upload credentials.
+
+Stock foreground iPadOS only. Use public APIs, no privileged entitlements, JIT, downloaded native code, background workarounds, external compute or runtime Mac. Keep desired and observed state separate and reconcile only affected services. Require authentication, bound resources, redact logs and scope storage. Never fabricate status or expose unsupported controls. HTTP is trusted development LAN only.
