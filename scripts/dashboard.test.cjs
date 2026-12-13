@@ -21,7 +21,7 @@ test('dashboard scripts render and clear stale service state on disconnect', asy
   const context = vm.createContext({
     document:{querySelector:node,querySelectorAll:()=>[],documentElement:{dataset:{}},body:{classList:{toggle(){}}}},
     localStorage:{getItem:()=>null},matchMedia:()=>({matches:true}),Option:class {},window:{},
-    location:{port:'8800'},AbortSignal,setTimeout(){},
+    location:{port:'8800'},AbortSignal,AbortController,TextDecoder,setTimeout(){},
     fetch:async()=>({ok:true,json:async()=>({status:{model:'iPad',system:'Test',ips:['10.1.1.1'],uptime:60,battery:null,thermal:'Fair',metrics:{cores:4}},services:[{name:'Dashboard',state:'running'}],logs:['Ready']})})
   });
   for (const [,script] of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) vm.runInContext(script, context);
@@ -52,11 +52,24 @@ test('dashboard scripts render and clear stale service state on disconnect', asy
   vm.runInContext("privateState({secure:true,database:'Read only'})",context);
   assert.equal(node('#dbTools').hidden,false);
   assert.equal(node('#dbWrites').disabled,true);
+  vm.runInContext("privateState({secure:true,gguf:true,generate:true,database:'Read only'})",context);
+  assert.equal(node('#ggTools').hidden,false);
+  node('#ggCode').value='fixture';
+  node('#ggPrompt').value='hello';
+  const chunks = ['data: {"choices":[{"text":"<img', ' src=x>"}]}\n\ndata: [DONE]\n\n'];
+  context.fetch=async()=>({ok:true,body:{getReader:()=>({read:async()=>chunks.length?
+    {value:Buffer.from(chunks.shift())}:{done:true}})}});
+  await node('#ggRun').onclick();
+  assert.equal(node('#ggResult').textContent,'<img src=x>');
   node('#dbCode').value='fixture';
   context.fetch=async()=>({ok:false});
   await vm.runInContext('refresh()',context);
   assert.equal(node('#health').textContent,'Disconnected');
   assert.equal(node('#dbCode').value,'');
+  assert.equal(node('#ggCode').value,'');
+  assert.equal(node('#ggPrompt').value,'');
+  assert.equal(node('#ggResult').textContent,'');
+  assert.equal(node('#ggTools').hidden,true);
   assert.equal(node('#dbTools').hidden,true);
   assert.equal(node('#stats').innerHTML,'');
   assert.equal(node('#modApps').innerHTML,'');

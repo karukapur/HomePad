@@ -132,3 +132,17 @@ For a tailnet trial, connect both devices using the [official Tailscale app](htt
 * **Cluster** — Use separate identities on two iPads. On the worker approve the coordinator’s IP. On the coordinator approve the browser IP. Start both HTTPS listeners. Load the demo on the worker and enable worker access. Enter its IP, port, displayed certificate SHA-256 and temporary worker code directly on the coordinator. Verify and connect. Enter the new coordinator code in the browser’s Cluster panel. Check device and model, then run the sample input. Revoke on the worker and verify a new job fails. Remove on the coordinator. A selected worker may be offline.
 
 See [API](docs/API_COMPATIBILITY.md), [security](docs/SECURITY_ARCHITECTURE.md), [risks](docs/THREAT_MODEL.md), [measurements](docs/BENCHMARKS.md) and [implementation status](docs/IMPLEMENTATION_STATUS.md).
+
+### Optional local text generation
+
+On an Apple silicon development Mac with Xcode, Git and CMake, run `bash scripts/build-llama.sh` from the project root before opening Xcode. It fetches pinned source and builds a local static XCFramework. Reopen the project and resolve packages after adding or moving the framework. A clean checkout builds without it. No trained weights ship with HomePad.
+
+For a reproducible smoke test, use a Python environment with the pinned source tree’s gguf-py requirements installed. Run these commands from the checkout.
+
+```sh
+PYTHONPATH="$PWD/.build/llama/source/gguf-py" python3 scripts/make-gguf-fixture.py /tmp/homepad-test.gguf
+HP_GGUF=/tmp/homepad-test.gguf sh scripts/test-https.sh
+shasum -a 256 /tmp/homepad-test.gguf
+```
+
+Transfer the fixture to Files. Start HTTPS as above. In **Local AI**, paste the 64-character digest, select context 512 and choose that GGUF. In **Private services**, enter the temporary code, use prompt `hello`, temperature 0 and 8 tokens. Generate, then unload. Repeat with CPU only turned off to request Metal. Expect meaningless output from these random weights. For real use verify the license and obtain the digest independently from the publisher. Only open trusted single-file text decoders. Native parsers run inside HomePad and malformed or oversized models can terminate it.

@@ -30,6 +30,18 @@ public enum DeviceChecks {
         let input = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 320, height: 240))
         let frame = try CameraFrame.encode(input, detect: true, context: CIContext())
         guard frame.faces == 0, CIImage(data: frame.jpeg)?.extent == input.extent else { throw URLError(.cannotDecodeContentData) }
+        #if canImport(llama)
+        if let url = Bundle.module.url(forResource: "Test", withExtension: "gguf", subdirectory: "Models") {
+            let digest = SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
+            let input = try CompletionInput.parse(Data(#"{"model":"local-gguf","prompt":"hello","max_tokens":8}"#.utf8))
+            for cpu in [true, false] {
+                let engine = try GGUF(url: url, digest: digest, cpu: cpu, context: 512)
+                let output = try await engine.generate(input) { _ in }
+                guard output.generated == 8 else { throw Inference.Failure.unavailable }
+                print("HomePad GGUF CPU only", cpu, "tokens", output.generated, "seconds", output.duration)
+            }
+        }
+        #endif
         return "SQLite restore, Core ML y=\(y), synthetic JPEG and Vision passed"
     }
 }

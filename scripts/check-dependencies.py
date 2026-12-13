@@ -7,7 +7,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 revisions = {p["identity"]: p["state"]["revision"] for p in json.loads((root / "Package.resolved").read_text())["pins"]}
-revisions.update(homedroid="122e8da16694f19eadca675f9478f63242351218", citadel="ae8562f895de06ccb86fdb1cbb65fd99c8976e12")
+revisions.update(llama="4a32c88fe947583bd873da67a441138944e690a8", homedroid="122e8da16694f19eadca675f9478f63242351218", citadel="ae8562f895de06ccb86fdb1cbb65fd99c8976e12")
 if not all(re.fullmatch("[0-9a-f]{40}", commit) for commit in revisions.values()):
     sys.exit("Invalid public revision")
 queries = [{"commit": commit} for commit in revisions.values()]

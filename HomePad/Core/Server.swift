@@ -97,9 +97,10 @@ public struct Listener: Equatable {
     }
 
     public enum Feature: String, CaseIterable {
-        case database, camera, predict, worker, node
+        case database, camera, predict, worker, node, generate
         var label: String {
             switch self {
+            case .generate: return "Local GGUF"
             case .worker: return "Inference worker"
             case .node: return "Remote inference"
             case .predict: return "Core ML"
@@ -198,6 +199,99 @@ public struct Listener: Equatable {
         record("SSH access revoked")
     }
 
+    private var loadedAt = 0
+    private var languageModel: GGUF?
+    private var languageLoad: Task<GGUF, Error>?
+    private var decoding: Task<GGUF.Result, Error>?
+    @Published public private(set) var generationMetrics = ""
+    @Published public private(set) var generating = false
+    public static var ggufAvailable: Bool {
+        #if canImport(llama)
+        true
+        #else
+        false
+        #endif
+    }
+
+    public func loadGGUF(url: URL, sha256: String, context: Int, cpuOnly: Bool) async {
+        #if canImport(llama)
+        guard active?.secure == true, !modelLoading, inference == nil, prediction == nil, languageModel == nil,
+              decoding == nil, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
+        modelLoading = true
+        let ticket = generation
+        let start = ProcessInfo.processInfo.systemUptime
+        let task = Task.detached { try GGUF(url: url, digest: sha256, cpu: cpuOnly, context: context) }
+        languageLoad = task
+        defer { modelLoading = false; languageLoad = nil }
+        do {
+            let engine = try await task.value
+            guard !task.isCancelled, generation == ticket, active?.secure == true else { return }
+            loadedAt = Int(Date().timeIntervalSince1970)
+            languageModel = engine
+            modelSummary = engine.summary + " · " + sha256
+            generationMetrics = String(format: "Load %.2f s", ProcessInfo.processInfo.systemUptime - start)
+            grant(.generate)
+        } catch { record("GGUF load failed. Check hash, format, space and context.") }
+        #endif
+    }
+
+    public func cancelGeneration() { decoding?.cancel() }
+
+    private func complete(_ input: CompletionInput, code: String) async -> HTTPResponse {
+        let headers: HTTPHeaders = [.contentType: "application/json", .cacheControl: "no-store"]
+        func failure(_ status: HTTPStatusCode) -> HTTPResponse {
+            HTTPResponse(statusCode: status, headers: headers,
+                         body: Data(#"{"error":{"message":"Local generation unavailable","type":"server_error"}}"#.utf8))
+        }
+        #if canImport(llama)
+        guard let engine = languageModel, decoding == nil else { return failure(.conflict) }
+        let envelope = CompletionEnvelope()
+        let streaming = input.stream == true
+        let pair = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingOldest(260))
+        generating = true
+        let task = Task { [weak self] in
+            defer {
+                pair.continuation.finish()
+                self?.decoding = nil
+                self?.generating = false
+            }
+            do {
+                let result = try await engine.generate(input) { delta in
+                    try Task.checkCancellation()
+                    if streaming { pair.continuation.yield(try envelope.event(delta)) }
+                }
+                guard self?.codes[.generate] == code, !Task.isCancelled else { throw CancellationError() }
+                let rate = Double(result.generated) / max(0.001, result.duration)
+                self?.generationMetrics = String(format: "%d tokens · %.1f tokens/s", result.generated, rate)
+                    + (result.firstMs.map { String(format: " · first %.0f ms", $0) } ?? "")
+                if streaming {
+                    pair.continuation.yield(try envelope.event("", final: result))
+                    pair.continuation.yield(Data("data: [DONE]\n\n".utf8))
+                }
+                return result
+            } catch {
+                if streaming {
+                    pair.continuation.yield(Data("data: {\"error\":{\"message\":\"Generation interrupted\"}}\n\n".utf8))
+                }
+                throw error
+            }
+        }
+        decoding = task
+        if streaming {
+            pair.continuation.onTermination = { reason in if case .cancelled = reason { task.cancel() } }
+            return HTTPResponse(statusCode: .ok, headers: [.contentType: "text/event-stream", .cacheControl: "no-store"] as HTTPHeaders,
+                                body: HTTPBodySequence(from: CompletionStream(source: pair.stream)))
+        }
+        do {
+            let result = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+            guard codes[.generate] == code else { return failure(.locked) }
+            return HTTPResponse(statusCode: .ok, headers: headers, body: try envelope.json(text: result.text, result: result))
+        } catch { return failure(.badRequest) }
+        #else
+        return failure(.serviceUnavailable)
+        #endif
+    }
+
     private var inference: Inference?
     private var loading: Task<Inference, Error>?
     private var prediction: Task<Data, Error>?
@@ -205,7 +299,7 @@ public struct Listener: Equatable {
     @Published public private(set) var modelSummary = ""
 
     public func loadModel(url: URL? = nil, cpuOnly: Bool) async {
-        guard active?.secure == true, !modelLoading, inference == nil, prediction == nil else { return }
+        guard active?.secure == true, !modelLoading, inference == nil, prediction == nil, languageModel == nil, decoding == nil else { return }
         guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
             record("Model load deferred due to heat")
             return
@@ -290,6 +384,13 @@ public struct Listener: Equatable {
 
     public func disable(_ feature: Feature) {
         expirations.removeValue(forKey: feature)?.cancel()
+        if feature == .generate {
+            languageLoad?.cancel()
+            decoding?.cancel()
+            languageModel = nil
+            generationMetrics = ""
+            if inference == nil { modelSummary = "" }
+        }
         if feature == .node {
             remoteJob?.cancel()
             node = nil
@@ -300,7 +401,7 @@ public struct Listener: Equatable {
             loading?.cancel()
             prediction?.cancel()
             inference = nil
-            modelSummary = ""
+            if languageModel == nil { modelSummary = "" }
         }
         if feature == .camera {
             #if os(iOS)
@@ -319,19 +420,29 @@ public struct Listener: Equatable {
         func reject(_ status: HTTPStatusCode) -> HTTPResponse {
             HTTPResponse(statusCode: status, headers: [.connection: "close", .cacheControl: "no-store"] as HTTPHeaders)
         }
-        let operation = request.path.dropFirst("/api/v1/".count)
+        let models = request.path == "/v1/models"
+        let completion = request.path == "/v1/completions"
+        let operation = models || completion ? Substring("generate") : request.path.dropFirst("/api/v1/".count)
         let stopping = operation.hasSuffix("/stop")
         let name = stopping ? operation.dropLast(5) : operation
         guard ticket == generation, let active, active.secure,
               let feature = Feature(rawValue: String(name)),
               let code = codes[feature] else { return reject(.locked) }
-        guard request.method == .POST, request.headers[HTTPHeader("Origin")] == active.url,
+        guard (models ? request.method == .GET : request.method == .POST),
+              (models ? request.headers[HTTPHeader("Origin")] ?? active.url : request.headers[HTTPHeader("Origin")]) == active.url,
               let authorization = request.headers[.authorization] else { return reject(.forbidden) }
         if feature == .worker {
             guard !stopping, authenticateWorker(authorization, ticket: ticket) else { return reject(.forbidden) }
         } else {
             guard let supplied = request.headers[HTTPHeader("X-HomePad-Code")], supplied.utf8.count == 16,
                   SHA256.hash(data: Data(supplied.utf8)) == SHA256.hash(data: Data(code.utf8)) else { return reject(.forbidden) }
+        }
+        if models {
+            guard request.query.isEmpty, request.headers[.transferEncoding] == nil,
+                  (request.headers[.contentLength] ?? "0") == "0" else { return reject(.badRequest) }
+            let list = #"{"object":"list","data":[{"id":"local-gguf","object":"model","created":\#(loadedAt),"owned_by":"local"}]}"#
+            return HTTPResponse(statusCode: .ok, headers: [.contentType: "application/json", .cacheControl: "no-store"] as HTTPHeaders,
+                                body: Data(list.utf8))
         }
         guard request.query.isEmpty, request.headers[.transferEncoding] == nil,
               let length = Int(request.headers[.contentLength] ?? ""), (1...(feature == .database ? 720000 : 16384)).contains(length) else { return reject(.badRequest) }
@@ -341,13 +452,23 @@ public struct Listener: Equatable {
             disable(feature)
             return HTTPResponse(statusCode: .ok, headers: [.contentType: "application/json", .cacheControl: "no-store"] as HTTPHeaders, body: payload)
         }
-        guard busyFeatures.insert(feature).inserted else { return reject(.conflict) }
-        defer { busyFeatures.remove(feature) }
+        guard feature == .generate || busyFeatures.insert(feature).inserted else { return reject(.conflict) }
+        defer { if feature != .generate { busyFeatures.remove(feature) } }
         guard let body = try? await request.bodyData, body.count == length,
               codes[feature] == code, ticket == generation else { return reject(.locked) }
         do {
             let data: Data
             switch feature {
+            case .generate:
+                if !completion && body == Data("{}".utf8) {
+                    cancelGeneration()
+                    return HTTPResponse(statusCode: .ok, headers: [.contentType: "application/json"] as HTTPHeaders, body: body)
+                }
+                guard completion, let input = try? CompletionInput.parse(body) else {
+                    return HTTPResponse(statusCode: .badRequest, headers: [.contentType: "application/json"] as HTTPHeaders,
+                                        body: Data(#"{"error":{"type":"invalid_request_error","message":"Check model, prompt and limits"}}"#.utf8))
+                }
+                return await complete(input, code: code)
             case .node:
                 guard let node else { return reject(.locked) }
                 let task = Task { try await node.send(body) }
@@ -523,7 +644,7 @@ public struct Listener: Equatable {
             guard valid else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
             }
-            if request.path.hasPrefix("/api/v1/") {
+            if request.path.hasPrefix("/api/v1/") || ["/v1/completions", "/v1/models"].contains(request.path) {
                 return await self?.advanced(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
             }
             if request.path == "/api/scripts" {
@@ -599,9 +720,9 @@ public struct Listener: Equatable {
                 "endpoint": active.ip + ":" + String(sshPort), "security": "Ed25519"])
         }
         for feature in Feature.allCases where codes[feature] != nil {
-            let state = feature == .node ? "selected" : busyFeatures.contains(feature) ? "busy" : "ready"
+            let state = feature == .node ? "selected" : (busyFeatures.contains(feature) || feature == .generate && generating) ? "busy" : "ready"
             services.append(["name": feature.label, "state": state, "id": feature.rawValue,
-                "backend": feature == .node ? "remote" : "native", "endpoint": "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
+                "backend": feature == .node ? "remote" : "native", "endpoint": feature == .generate ? "/v1/completions" : "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
         }
         if scripts.code != nil {
             services.append(["name": "Scripts", "state": scripts.running ? "running" : scripts.interval > 0 ? "scheduled" : "ready", "id": "scripts"])
@@ -618,7 +739,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "gguf": Self.ggufAvailable, "generate": codes[.generate] != nil, "generationMetrics": generationMetrics, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

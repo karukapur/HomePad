@@ -327,11 +327,19 @@ private struct ModelControls: View {
     @ObservedObject var service: DashboardService
     @Environment(\.scenePhase) private var phase
     @State private var cpuOnly = true
+    @State private var digest = ""
+    @State private var contextSize = 512
     @State private var choosingModel = false
     var body: some View {
-        Section("Local AI · Core ML") {
+        Section("Local AI") {
             if service.modelLoading {
-                Button("Cancel model load", role: .destructive) { service.disable(.predict) }
+                Button("Cancel model load", role: .destructive) { service.disable(.predict); service.disable(.generate) }
+            } else if let code = service.codes[.generate] {
+                Text(service.modelSummary).font(.caption.monospaced()).textSelection(.enabled)
+                Text(service.generationMetrics)
+                if phase == .active { Text(code).monospaced() }
+                if service.generating { Button("Cancel generation") { service.cancelGeneration() } }
+                Button("Unload and revoke access", role: .destructive) { service.disable(.generate) }
             } else if let code = service.codes[.predict] {
                 Text(service.modelSummary).font(.caption.monospaced()).textSelection(.enabled)
                 if phase == .active { Text(code).monospaced() }
@@ -340,10 +348,21 @@ private struct ModelControls: View {
                 Toggle("CPU only", isOn: $cpuOnly)
                 Text("Load one trusted .mlmodel with Double inputs and outputs, up to 16 MiB. Verify its source and license. Access expires after 30 minutes. Check Server logs if loading fails.")
                 Button("Load linear regression demo") { Task { await service.loadModel(cpuOnly: cpuOnly) } }
+                if DashboardService.ggufAvailable {
+                    Text("For a trusted text-only GGUF, enter the publisher’s SHA-256 before selecting the file. Turn off CPU only to request Metal. Large models may exhaust memory.")
+                    TextField("GGUF SHA-256", text: $digest).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Picker("GGUF context", selection: $contextSize) {
+                        ForEach([512, 1024, 2048], id: \.self) { size in Text(String(size)).tag(size) }
+                    }
+                }
                 Button("Select trusted model") { choosingModel = true }
                     .fileImporter(isPresented: $choosingModel, allowedContentTypes: [.data]) { result in
                         if case .success(let url) = result {
-                            Task { await service.loadModel(url: url, cpuOnly: cpuOnly) }
+                            if DashboardService.ggufAvailable && url.pathExtension.lowercased() == "gguf" {
+                                Task { await service.loadGGUF(url: url, sha256: digest, context: contextSize, cpuOnly: cpuOnly) }
+                            } else {
+                                Task { await service.loadModel(url: url, cpuOnly: cpuOnly) }
+                            }
                         }
                     }
             }

@@ -17,3 +17,7 @@ Media range responses adapt the pinned FlyingFox FileHTTPHandler.swift (MIT, Sim
 SSH uses unmodified Apple SwiftNIO SSH, SwiftNIO and transitive packages at the revisions in docs/DEPENDENCIES.md. Copyright Apple Inc. and participating project contributors. Apache-2.0 including applicable Swift exceptions. Retain [bundled license and notice texts](HomePad/Core/Dashboard/SSH-Licenses.txt). The restricted session adapter follows the NIOSSHServer channel setup pattern and replaces the example authentication, process execution and forwarding policy.
 
 The SFTP adapter includes selected [Citadel sources](https://github.com/orlandos-nl/Citadel/tree/ae8562f895de06ccb86fdb1cbb65fd99c8976e12/Sources/Citadel), copyright 2022 Orlandos, MIT. Keep the [full notice](HomePad/Core/Dashboard/Citadel-LICENSE.txt). Adapted 2026-12-13 for NIOCore, bounded v3 messages and HomePad's filesystem. See docs/DEPENDENCIES.md.
+
+### Optional llama.cpp
+
+[ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp/tree/4a32c88fe947583bd873da67a441138944e690a8) including ggml and nlohmann JSON. MIT terms compatible with GPLv3. See [notices](HomePad/Core/Dashboard/Llama-LICENSE.txt). HomePad builds unmodified sources into an optional static Apple library and supplies a module map and Swift adapter. The upstream Python GGUF writer is only used for fixture generation. No pretrained model included.

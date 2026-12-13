@@ -1281,6 +1281,24 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <pre id="nodeResult" style="overflow:auto" role="status"></pre>
     </div>
   </div>
+  <div class="card pad" id="ggPanel" hidden>
+    <h2>Local text generation</h2>
+    <p id="ggStatus"></p>
+    <div id="ggTools" hidden>
+      <div class="catalogueTools">
+        <input type="password" autocomplete="off" id="ggCode" aria-label="Generation code" placeholder="Code from iPad">
+        <label>Tokens <input type="number" id="ggTokens" min="1" max="256" value="32"></label>
+        <label>Temperature <input type="number" id="ggTemp" min="0" max="2" step="0.1" value="0"></label>
+      </div>
+      <textarea id="ggPrompt" maxlength="8192" autocomplete="off" aria-label="Prompt" placeholder="Enter a prompt"></textarea>
+      <div class="catalogueTools">
+        <button class="btn" id="ggRun">Generate</button>
+        <button class="btn ghost" id="ggCancel">Cancel</button>
+        <button class="btn ghost" id="ggRevoke">Unload model</button>
+      </div>
+      <pre id="ggResult" role="status" style="white-space:pre-wrap;overflow:auto"></pre>
+    </div>
+  </div>
   <div class="card pad">
     <h2>Local AI · Core ML</h2>
     <p id="mlStatus">Off · Load a model on iPad.</p>
@@ -1479,7 +1497,7 @@ function navigate() {
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
-  if (tab !== 'private') {closeCamera();clearDatabase();clearModel();clearNode()}
+  if (tab !== 'private') {closeCamera();clearDatabase();clearModel();clearGeneration();clearNode()}
   if (tab !== 'files') closePlayer();
   if (tab === 'deploys') $('#reloadSites').click();
 }
@@ -1501,7 +1519,7 @@ function catalogueEntries(state) {
       state.interval?'Every '+state.interval+' min':state.scripts==='Off'?'Off':'No schedule','terminal'],
     ['Tailscale','External integration','Connect in the official app, then select HTTPS and VPN address only on iPad. Verify access from your approved peer.'],
     ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
-    ['Local language models','Experimental','Under evaluation. No model or inference engine is installed.'],
+    state.gguf?['Local language models','Native','Generate text locally with llama.cpp.',state.secure?'private':null,state.secure?state.generate?'Ready':'Off':'HTTPS required','modules']:['Local language models','Experimental','Optional llama.cpp engine absent from this build.'],
     ['Core ML','Native','Run scalar predictions on this device over HTTPS.',state.secure?'private':null,state.secure?state.predict?'Ready':'Off':'HTTPS required','modules'],
     ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
     ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
@@ -1540,7 +1558,7 @@ async function privateRequest(feature, code, body) {
   if (!response.ok) throw Error(({403:'Check code and permissions.',409:'Busy. Try again.',413:'Storage limit reached.',423:'Enable on iPad.',502:'Worker unavailable. Check connection, grant and input.'})[response.status] || 'Check the operation, name and input.');
   return response.json();
 }
-for (const [key,feature,clear] of [['db','database',clearDatabase],['ml','predict',clearModel],['node','node',clearNode],['cam','camera',closeCamera]]) {
+for (const [key,feature,clear] of [['gg','generate',clearGeneration],['db','database',clearDatabase],['ml','predict',clearModel],['node','node',clearNode],['cam','camera',closeCamera]]) {
   $('#'+key+'Revoke').onclick=async () => {
     if(!confirm('End this grant for all viewers? Re-enabling requires local approval.')) return;
     try {
@@ -1580,6 +1598,46 @@ $('#camStart').onclick=async () => {
     await new Promise(resolve=>setTimeout(resolve,200));
   }
 };
+let generationController;
+function clearGeneration(){
+  generationController?.abort();
+  generationController=null;
+  $('#ggCode').value=$('#ggPrompt').value=$('#ggResult').textContent='';
+  $('#ggRun').disabled=false;
+}
+$('#ggCancel').onclick=async()=>{
+  try {await privateRequest('generate',$('#ggCode').value,{})}
+  catch(error){$('#privateStatus').textContent=error.message}
+};
+$('#ggRun').onclick=async()=>{
+  const controller=generationController=new AbortController(), out=$('#ggResult');
+  $('#ggRun').disabled=true;
+  out.textContent='';
+  try {
+    const response=await fetch('/v1/completions',{method:'POST',cache:'no-store',signal:controller.signal,
+      headers:{'Content-Type':'application/json','X-HomePad-Code':$('#ggCode').value},
+      body:JSON.stringify({model:'local-gguf',prompt:$('#ggPrompt').value,max_tokens:Number($('#ggTokens').value),
+        temperature:Number($('#ggTemp').value),stream:true})});
+    if(!response.ok) throw Error(response.status===409?'Model busy.':'Check access, prompt and token limits.');
+    const reader=response.body.getReader(), decoder=new TextDecoder();
+    let buffer='';
+    while(!controller.signal.aborted){
+      const chunk=await reader.read();
+      if(controller.signal.aborted)return;
+      if(chunk.done)throw Error('Stream interrupted.');
+      const lines=(buffer+decoder.decode(chunk.value,{stream:true})).split('\n');
+      buffer=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;
+        if(line==='data: [DONE]')return;
+        const event=JSON.parse(line.slice(6));
+        if(event.error)throw Error('Generation interrupted.');
+        out.textContent+=event.choices[0].text;
+      }
+    }
+  } catch(error){if(!controller.signal.aborted)out.textContent+='\n'+error.message}
+  finally {if(controller===generationController){generationController=null;$('#ggRun').disabled=false}}
+};
 function clearModel(){
   $('#mlCode').value='';
   $('#mlInputs').value='{"x":7}';
@@ -1610,6 +1668,10 @@ async function workerRequest(info){
 $('#nodeInfo').onclick=()=>workerRequest(true);
 $('#nodeRun').onclick=()=>workerRequest(false);
 function privateState(state) {
+  $('#ggPanel').hidden=!(state?.secure && state.gguf);
+  $('#ggTools').hidden=!state?.generate;
+  $('#ggStatus').textContent=state?.generate?state.generationMetrics:'Load a trusted GGUF on iPad.';
+  if(!state?.generate)clearGeneration();
   $('#sshStatus').textContent=state?.ssh?'Listening on port '+state.ssh+' · Verify the fingerprint on iPad. User homepad · SFTP '+state.sftp:'Off · Approve one public key on iPad.';
   $('#nodeTools').hidden=!state?.node;
   $('#nodeStatus').textContent=state?.node?'Selected · '+state.node:'Connect a worker on the coordinator iPad.';

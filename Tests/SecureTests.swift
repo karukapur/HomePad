@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import HomePadCore
 import Security
@@ -91,6 +92,34 @@ final class SecureTests: XCTestCase {
         try await post("database/stop", read, "{}", 200)
         XCTAssertNil(server.codes[.database])
         try server.enableDatabase(name: "sample", readOnly: true, key: key)
+        #if canImport(llama)
+        if let path = ProcessInfo.processInfo.environment["HP_GGUF"] {
+            let url = URL(fileURLWithPath: path)
+            let hash = SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
+            await server.loadGGUF(url: url, sha256: hash, context: 512, cpuOnly: true)
+            let grant = try XCTUnwrap(server.codes[.generate])
+            for streaming in [nil, false, true] as [Bool?] {
+                let process = Process(), pipe = Pipe()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+                var args = ["-fsS", "--noproxy", "*", "--max-time", "10", "--cacert", root + "/test.crt",
+                            "-u", "admin:" + password, "-H", "Origin: " + spec.url, "-H", "X-HomePad-Code: " + grant]
+                if let streaming {
+                    args += [spec.url + "/v1/completions", "-d", #"{"model":"local-gguf","prompt":"hello","max_tokens":8,"stream":\#(streaming)}"#]
+                } else { args.append(spec.url + "/v1/models") }
+                process.arguments = args
+                process.standardOutput = pipe
+                try process.run()
+                while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
+                let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                XCTAssertEqual(process.terminationStatus, 0)
+                XCTAssertTrue(output.contains("local-gguf"))
+                if streaming != nil { XCTAssertTrue(output.contains("completion_tokens")) }
+                XCTAssertEqual(output.contains("data: [DONE]"), streaming == true)
+            }
+            try await post("generate/stop", grant, "{}", 200)
+            try await post("generate", grant, "{}", 423)
+        }
+        #endif
         server.pressure()
         try await post("database", read, create, 423)
         await server.stop()

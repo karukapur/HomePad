@@ -12,7 +12,8 @@ The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Gene
 |Camera|JPEG encode/decode, Vision on synthetic image, locked API|Consent, live output, orientation, interruption and thermal throttling|
 |Manual worker|Two host services with pinning, prediction and revocation|Distinct devices and identities, partition and reconnect|
 |Linux|External interpreter CLI ran ARM64 probe. Separate unsigned iOS link probe|No app backend|
-|MLX and llama.cpp|Manifest and build-script evaluation|No linked engine or approved generation model|
+|MLX|Manifest review|Requires separate iOS 17 product, no linked engine|
+|Optional llama.cpp|arm64 macOS CPU and Metal requests, digest mismatch, cancellation, HTTPS JSON and SSE. Built arm64 simulator library only|iPad13,4 generated eight tokens per preference with synthetic weights. Actual GPU utilization and trained-model performance unverified|
 
 ## Physical follow-up
 
