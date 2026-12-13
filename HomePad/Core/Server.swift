@@ -134,12 +134,21 @@ public struct Listener: Equatable {
     @Published public private(set) var sshPort: UInt16?
     @Published public private(set) var hostFingerprint = ""
 
-    public func startSSH(port: UInt16, authorizedKey: String, hostKey: Data) async throws {
+    @Published public private(set) var sftpMode = "Off"
+    public func startSSH(port: UInt16, authorizedKey: String, hostKey: Data, commands: Bool, files: Bool, writable: Bool) async throws {
         guard let active, let peer = active.allowedClient, active.secure, port >= 1024,
-              port != active.port, ssh == nil else { throw RestrictedSSH.Failure.denied }
+              port != active.port, ssh == nil, commands || files else { throw RestrictedSSH.Failure.denied }
+        var storage: FileStore?
+        if files {
+            let manager = FileManager.default
+            let base = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            let root = base.appendingPathComponent("HomePad SFTP")
+            try manager.createDirectory(at: root, withIntermediateDirectories: true)
+            storage = try FileStore(directory: root)
+        }
         let id = sshID
         let service = try RestrictedSSH(key: hostKey, authorizedLine: authorizedKey.trimmingCharacters(in: .whitespacesAndNewlines),
-                                        peer: peer, event: { [weak self] event in
+                                        peer: peer, storage: storage, writable: writable, commands: commands, event: { [weak self] event in
             Task { @MainActor in
                 if self?.sshID == id { self?.record(event) }
             }
@@ -153,6 +162,7 @@ public struct Listener: Equatable {
             throw error
         }
         guard ssh === service else { await service.stop(); throw CancellationError() }
+        sftpMode = files ? (writable ? "Read and write" : "Read only") : "Off"
         sshPort = port
         hostFingerprint = service.fingerprint
         record("Restricted SSH started")
@@ -171,6 +181,7 @@ public struct Listener: Equatable {
         guard let current = ssh else { return }
         sshID = UUID()
         ssh = nil
+        sftpMode = "Off"
         sshPort = nil
         hostFingerprint = ""
         sshExpiry?.cancel()
@@ -586,7 +597,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "ssh": sshPort ?? 0, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

@@ -15,3 +15,5 @@ The HomePad app catalogue adapts the pinned GPL-3.0 Homedroid apps.json identifi
 Media range responses adapt the pinned FlyingFox FileHTTPHandler.swift (MIT, Simon Whitty). HomePad uses bounded positional reads from the original authorized descriptor and validates single byte ranges including suffixes. The existing FlyingFox notice applies.
 
 SSH uses unmodified Apple SwiftNIO SSH, SwiftNIO and transitive packages at the revisions in docs/DEPENDENCIES.md. Copyright Apple Inc. and participating project contributors. Apache-2.0 including applicable Swift exceptions. Retain [bundled license and notice texts](HomePad/Core/Dashboard/SSH-Licenses.txt). The restricted session adapter follows the NIOSSHServer channel setup pattern and replaces the example authentication, process execution and forwarding policy.
+
+The SFTP adapter includes selected [Citadel sources](https://github.com/orlandos-nl/Citadel/tree/ae8562f895de06ccb86fdb1cbb65fd99c8976e12/Sources/Citadel), copyright 2022 Orlandos, MIT. Keep the [full notice](HomePad/Core/Dashboard/Citadel-LICENSE.txt). Adapted 2026-12-13 for NIOCore, bounded v3 messages and HomePad's filesystem. See docs/DEPENDENCIES.md.

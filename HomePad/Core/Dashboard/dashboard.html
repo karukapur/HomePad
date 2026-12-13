@@ -1503,7 +1503,7 @@ function catalogueEntries(state) {
     ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
     ['Cluster','Native','Manually approve a worker for remote predictions.',state.secure?'private':null,state.node || 'No worker','modules'],
     ['Restricted SSH','Native','Enable on iPad with a client Ed25519 public key. No shell or forwarding.',state.secure?'private':null,state.ssh?'Port '+state.ssh:'Off','terminal'],
-    ['SFTP','Unsupported','Use Files for scoped transfers.'],
+    ['SFTP','Native','Separate private file storage over SSH. Approve on iPad.',state.secure?'private':null,state.sftp || 'Off','folder'],
     ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
     ...upstreamApps.map(([id,name])=>[name,'Unsupported','The Homedroid package for '+id+' needs an Android or Linux runtime.'])
   ];
@@ -1596,7 +1596,7 @@ async function workerRequest(info){
 $('#nodeInfo').onclick=()=>workerRequest(true);
 $('#nodeRun').onclick=()=>workerRequest(false);
 function privateState(state) {
-  $('#sshStatus').textContent=state?.ssh?'Listening on port '+state.ssh+' · Verify the fingerprint on iPad. Use ssh -p '+state.ssh+' homepad@'+location.hostname+' help':'Off · Approve one public key on iPad.';
+  $('#sshStatus').textContent=state?.ssh?'Listening on port '+state.ssh+' · Verify the fingerprint on iPad. User homepad · SFTP '+state.sftp:'Off · Approve one public key on iPad.';
   $('#nodeTools').hidden=!state?.node;
   $('#nodeStatus').textContent=state?.node?'Selected · '+state.node:'Connect a worker on the coordinator iPad.';
   if(!state?.node) clearNode();

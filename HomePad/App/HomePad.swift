@@ -381,6 +381,9 @@ private struct WorkerControls: View {
 private struct SSHControls: View {
     @ObservedObject var service: DashboardService
     @State private var key = ""
+    @State private var commands = false
+    @State private var files = false
+    @State private var writable = false
     @AppStorage("sshPort") private var port = "2222"
     @State private var busy = false
     @State private var message = ""
@@ -388,26 +391,33 @@ private struct SSHControls: View {
         Section("Restricted SSH") {
             if let number = service.sshPort {
                 Text("homepad · port \(String(number)) · host fingerprint")
+                Text("SFTP · " + service.sftpMode)
                 Text(service.hostFingerprint).font(.caption.monospaced()).textSelection(.enabled)
                 Button("Revoke key and close sessions", role: .destructive) {
                     Task { await service.stopSSH() }
                 }
             } else {
-                Text("Allow the approved HTTPS client to run built-in commands only. Paste a public key, never a private key.")
+                Text("Use the approved HTTPS client address. Paste a public key, never a private key.")
+                Toggle("Allow built-in commands", isOn: $commands)
+                Toggle("Share private SFTP storage", isOn: $files)
+                if files {
+                    Toggle("Allow uploads, rename and delete", isOn: $writable)
+                    Text("Separate from HomePad Files. Upload new files up to 4 MiB each. Changes persist.")
+                }
                 TextField("Port", text: $port).keyboardType(.numberPad)
                 TextField("ssh-ed25519 …", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Allow commands for 30 minutes") {
+                Button("Authorize key for 30 minutes") {
                     guard let number = UInt16(port) else { message = "Invalid port"; return }
                     busy = true
                     message = ""
                     Task {
                         defer { busy = false }
                         do {
-                            try await service.startSSH(port: number, authorizedKey: key, hostKey: Credentials.secret(service: "HomePad.ssh"))
+                            try await service.startSSH(port: number, authorizedKey: key, hostKey: Credentials.secret(service: "HomePad.ssh"), commands: commands, files: files, writable: writable)
                             key = ""
                         } catch { message = "Check Ed25519 public key, Keychain and port." }
                     }
-                }.disabled(busy || key.isEmpty)
+                }.disabled(busy || key.isEmpty || (!commands && !files))
                 if !message.isEmpty { Text(message).foregroundStyle(.orange) }
             }
         }

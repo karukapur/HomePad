@@ -29,3 +29,7 @@ Unmodified SwiftPM products, pinned by both lockfiles. All under Apache-2.0 with
 * https://github.com/apple/swift-crypto/tree/b0b1963823fe828065ef49c09c8c9489f43cf7be 5.2.0
 * https://github.com/apple/swift-nio/tree/7934ad32eaff7925ae07ec4eb1b06e7cfaabd0c8 2.106.0
 * https://github.com/apple/swift-system/tree/97add3185a407c9c2a8b5a09578c49bda2706dba 1.9.1
+
+## SFTP extraction
+
+From orlandos-nl/Citadel ae8562f895de06ccb86fdb1cbb65fd99c8976e12, copy Sources/Citadel/SFTP/*.swift at that level, ByteBufferHelpers.swift, the two required channel wrappers and error enums from ChannelUnwrapper.swift and Errors.swift. MIT license in Dashboard/Citadel-LICENSE.txt. No upstream package dependency or forked NIOSSH. HomePad/Core/Citadel uses NIOCore, redacts handle descriptions, closes on unexpected input, bounds frame lengths, accepts v3 rename without a flags trailer and normalizes whitespace. HomePad/Core/SFTP.swift maps decoded operations to FileStore. No client, key parser, crypto implementation or example server imported.

@@ -17,12 +17,16 @@ final class RestrictedSSH: NIOSSHServerUserAuthenticationDelegate, @unchecked Se
     private var clients = [ObjectIdentifier: Channel]()
     private var budget = LoginBudget()
     private var revoked = false
+    let storage: FileStore?
+    let writable: Bool
+    let commands: Bool
     let hostLine: String
     let fingerprint: String
     let event: @Sendable (String) -> Void
     let command: @Sendable (String) async -> String?
 
-    init(key: Data, authorizedLine: String, peer: String, event: @escaping @Sendable (String) -> Void,
+    init(key: Data, authorizedLine: String, peer: String, storage: FileStore? = nil, writable: Bool = false,
+         commands: Bool = true, event: @escaping @Sendable (String) -> Void,
          command: @escaping @Sendable (String) async -> String?) throws {
         guard authorizedLine.utf8.count <= 1024, authorizedLine.hasPrefix("ssh-ed25519 "),
               !authorizedLine.contains(where: { $0.isNewline }) else { throw Failure.denied }
@@ -32,6 +36,9 @@ final class RestrictedSSH: NIOSSHServerUserAuthenticationDelegate, @unchecked Se
         guard let encoded = hostLine.split(separator: " ").last,
               let blob = Data(base64Encoded: String(encoded)) else { throw Failure.denied }
         fingerprint = "SHA256:" + Data(SHA256.hash(data: blob)).base64EncodedString().replacingOccurrences(of: "=", with: "")
+        self.storage = storage
+        self.writable = writable
+        self.commands = commands
         self.peer = peer
         self.command = command
         self.event = event
@@ -109,6 +116,7 @@ private final class CommandHandler: ChannelInboundHandler {
     typealias InboundIn = SSHChannelData
     let server: RestrictedSSH
     var used = false
+    private var transferring = false
     init(server: RestrictedSSH) { self.server = server }
 
     func handlerAdded(context: ChannelHandlerContext) {
@@ -119,11 +127,31 @@ private final class CommandHandler: ChannelInboundHandler {
 
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         let channel = context.channel
+        if let state = event as? ChannelEvent, case .inputClosed = state, transferring {
+            channel.triggerUserOutboundEvent(SSHChannelRequestEvent.ExitStatus(exitStatus: 0)).whenComplete { _ in
+                channel.close(promise: nil)
+            }
+            return
+        }
         if let variable = event as? SSHChannelRequestEvent.EnvironmentRequest {
             if variable.wantReply { channel.triggerUserOutboundEvent(ChannelFailureEvent(), promise: nil) }
             return
         }
-        guard let request = event as? SSHChannelRequestEvent.ExecRequest, !used, request.command.utf8.count <= 1024 else {
+        if let request = event as? SSHChannelRequestEvent.SubsystemRequest, !used,
+           request.subsystem == "sftp", let storage = server.storage {
+            used = true
+            transferring = true
+            do {
+                try channel.pipeline.syncOperations.addHandlers([
+                    SSHChannelDataUnwrapper(), SSHOutboundChannelDataWrapper(),
+                    ByteToMessageHandler(SFTPMessageParser()), MessageToByteHandler(SFTPMessageSerializer()),
+                    SFTPStorage(store: storage, writable: server.writable)
+                ])
+                if request.wantReply { channel.triggerUserOutboundEvent(ChannelSuccessEvent(), promise: nil) }
+            } catch { channel.close(promise: nil) }
+            return
+        }
+        guard server.commands, let request = event as? SSHChannelRequestEvent.ExecRequest, !used, request.command.utf8.count <= 1024 else {
             if event is ChannelEvent { return }
             channel.triggerUserOutboundEvent(ChannelFailureEvent()).whenComplete { _ in channel.close(promise: nil) }
             return
