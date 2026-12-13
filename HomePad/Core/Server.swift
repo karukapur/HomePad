@@ -1,0 +1,145 @@
+import Combine
+import Foundation
+import FlyingFox
+import FlyingSocks
+import CryptoKit
+
+public struct Device: Encodable {
+    public let model: String, system: String, thermal: String
+    public let battery: Int?, charging: Bool?, storageFreeMb: Int64?
+    public init(model: String, system: String, thermal: String, battery: Int?, charging: Bool?, storageFreeMb: Int64?) {
+        self.model = model
+        self.system = system
+        self.thermal = thermal
+        self.battery = battery
+        self.charging = charging
+        self.storageFreeMb = storageFreeMb
+    }
+}
+
+public struct Listener: Equatable {
+    public let ip: String, port: UInt16
+    public init?(ip: String, port: UInt16) {
+        let a = ip.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        guard port >= 1024, a.count == 4, a.map(String.init).joined(separator: ".") == ip,
+              a[0] == 10 || (a[0] == 192 && a[1] == 168) ||
+              (a[0] == 172 && (16...31).contains(a[1])) || ip == "127.0.0.1" else { return nil }
+        self.ip = ip
+        self.port = port
+    }
+    public var url: String { "http://\(ip):\(port)" }
+}
+
+@MainActor public final class DashboardService: ObservableObject {
+    public let id = "dashboard"
+    public let name = "Dashboard"
+    @Published public private(set) var desired: Listener?
+    @Published public private(set) var active: Listener?
+    @Published public private(set) var logs = [String]()
+    private var started = 0.0
+    private var server: HTTPServer?
+    private var worker: Task<Void, Never>?
+    private var generation = 0
+    public var uptime: Int { active == nil ? 0 : Int(ProcessInfo.processInfo.systemUptime - started) }
+    public init() {}
+
+    private func record(_ message: String) {
+        logs.insert(Date().formatted(date: .omitted, time: .standard) + "  " + message, at: 0)
+        logs = Array(logs.prefix(80))
+    }
+
+    public func stop() async {
+        generation += 1
+        desired = nil
+        active = nil
+        let previous = worker
+        let listener = server
+        server = nil
+        worker = nil
+        previous?.cancel()
+        await listener?.stop()
+        await previous?.value
+        if listener != nil { record("Listener stopped") }
+    }
+
+    public func start(_ spec: Listener, password: String, device: @escaping @MainActor () -> Device) async throws {
+        guard password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
+        if desired == spec, server != nil { return }
+        let ticket = generation + 1
+        await stop()
+        guard ticket == generation else { throw CancellationError() }
+        let address = try sockaddr_in.inet(ip4: spec.ip, port: spec.port)
+        let http = HTTPServer(config: .init(address: address, timeout: 5, sharedRequestReplaySize: 0, logger: .disabled))
+        let credential = "Basic " + Data("admin:\(password)".utf8).base64EncodedString()
+        let digest = SHA256.hash(data: Data(credential.utf8))
+        guard let resource = Bundle.module.url(forResource: "dashboard", withExtension: "html") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let html = try Data(contentsOf: resource)
+        desired = spec
+        server = http
+        await http.appendRoute("*") { [weak self] request in
+            // Trust the socket peer only. Forwarding headers are client-controlled.
+            guard case let .ip4(peer, _) = request.remoteAddress,
+                  Listener(ip: peer, port: spec.port) != nil,
+                  request.headers[.host] == "\(spec.ip):\(spec.port)" else { return HTTPResponse(statusCode: .forbidden) }
+            let header = request.headers[.authorization] ?? ""
+            guard header.utf8.count < 256, SHA256.hash(data: Data(header.utf8)) == digest else {
+                return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
+            }
+            guard request.method == .GET, request.headers[.transferEncoding] == nil,
+                  (request.headers[.contentLength] ?? "0") == "0", request.query.isEmpty else {
+                return HTTPResponse(statusCode: .badRequest)
+            }
+            return try await self?.respond(request.path, html, device, ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
+        }
+        guard generation == ticket else { throw CancellationError() }
+        worker = Task {
+            do { try await http.run() }
+            catch { if generation == ticket { record("Listener failed") } }
+            if generation == ticket {
+                active = nil
+                server = nil
+                record("Listener ended. Check Wi-Fi and port.")
+            }
+        }
+        do {
+            try await http.waitUntilListening(timeout: 3)
+            guard generation == ticket, server != nil else { throw CancellationError() }
+            started = ProcessInfo.processInfo.systemUptime
+            active = spec
+            record("Dashboard listening on port \(spec.port)")
+        } catch {
+            if generation == ticket { await stop() }
+            throw error
+        }
+    }
+
+    private func respond(_ path: String, _ html: Data, _ sample: @MainActor () -> Device, _ ticket: Int) throws -> HTTPResponse {
+        guard let active, ticket == generation else { return HTTPResponse(statusCode: .serviceUnavailable) }
+        var headers: HTTPHeaders = [.contentType: "application/json", .cacheControl: "no-store",
+            HTTPHeader("Content-Security-Policy"): "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            HTTPHeader("X-Content-Type-Options"): "nosniff", HTTPHeader("Cross-Origin-Resource-Policy"): "same-origin"]
+        if path == "/" {
+            record("Dashboard opened")
+            headers[.contentType] = "text/html; charset=utf-8"
+            return HTTPResponse(statusCode: .ok, headers: headers, body: html)
+        }
+        let services = [["name": name, "state": "running", "id": id]]
+        let data: Any
+        switch path {
+        case "/api/status", "/api/overview":
+            var status = try JSONSerialization.jsonObject(with: JSONEncoder().encode(sample())) as! [String: Any]
+            status["running"] = true
+            status["uptime"] = uptime
+            status["ips"] = [active.ip]
+            status["metrics"] = ["cores": ProcessInfo.processInfo.processorCount]
+            if path == "/api/status" { data = status }
+            else { data = ["status": status, "services": services, "logs": logs] as [String: Any] }
+        case "/api/services": data = services
+        case "/api/logs": data = logs
+        default: return HTTPResponse(statusCode: .notFound)
+        }
+        return HTTPResponse(statusCode: .ok, headers: headers, body: try JSONSerialization.data(withJSONObject: data))
+    }
+}

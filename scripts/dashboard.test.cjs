@@ -1,0 +1,35 @@
+// Adapted 2026-12-13 from Homedroid dashboard-prefs.test.cjs, GPL-3.0
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('HomePad/Core/Dashboard/dashboard.html', 'utf8');
+const cssOf = id => { const m = new RegExp(`(?:^|[\\n,]\\s*)(?::root, )?\\[data-skin="${id}"\\] \\{ ([^}]*)\\}`).exec(html.split('</style>')[0]); return m && Object.fromEntries([...m[1].matchAll(/(--)?([\w-]+): ([^;]+);/g)].map(x => [x[2], x[3].trim()])); };
+test('all selectable themes include the required tokens', () => {
+  const skins = JSON.parse(html.match(/const skin of (\[.*?\])/)[1].replaceAll("'",'"'));
+  assert.equal(new Set(skins).size,15);
+  for (const id of skins) {
+    const s = {id};
+    const t = cssOf(s.id); assert.ok(t, 'css for ' + s.id);
+    for (const k of ['bg', 'surface', 'surface-2', 'line', 'line-2', 'text', 'text-2', 'muted', 'accent', 'on-accent', 'ok', 'warn', 'bad', 'on-danger', 'code', 'term-bg', 'term-fg', 'color-scheme']) assert.ok(t[k], `${s.id} --${k}`);
+  }
+});
+test('dashboard scripts render and clear stale service state on disconnect', async () => {
+  const nodes = {};
+  const node = name => nodes[name] ??= {add(){},setAttribute(){},replaceChildren(){this.innerHTML=''}};
+  const context = vm.createContext({
+    document:{querySelector:node,querySelectorAll:()=>[],documentElement:{dataset:{}},body:{classList:{toggle(){}}}},
+    localStorage:{getItem:()=>null},matchMedia:()=>({matches:true}),Option:class {},window:{},
+    location:{port:'8800'},AbortSignal,setTimeout(){},
+    fetch:async()=>({ok:true,json:async()=>({status:{model:'iPad',system:'Test',ips:['10.1.1.1'],uptime:60,battery:null,thermal:'Fair',metrics:{cores:4}},services:[{name:'Dashboard',state:'running'}],logs:['Ready']})})
+  });
+  for (const [,script] of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) vm.runInContext(script, context);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(node('#service').textContent,'Dashboard · running');
+  assert.match(node('#stats').innerHTML,/Unavailable/);
+  context.fetch=async()=>({ok:false});
+  await vm.runInContext('refresh()',context);
+  assert.equal(node('#health').textContent,'Disconnected');
+  assert.equal(node('#stats').innerHTML,'');
+});

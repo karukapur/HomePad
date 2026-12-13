@@ -1,0 +1,20 @@
+# Reuse decisions
+
+Engineering-day estimates for integration vs equivalent new work, not measurements. Audit evidence is in UPSTREAM_AUDIT.md. Candidate review used GitHub metadata, manifests and project guides on 2026-12-13. Only the two repositories in DEPENDENCIES.md supply code.
+
+|Feature|Candidates and licenses|Integration / new|Decision|
+|---|---|---|---|
+|Browser|Homedroid dashboard GPLv3|2 / 8|Extract responsive shell and styles, adapt stats and Node checks. Full mock requires unsupported Android APIs.|
+|HTTP|Homedroid Http.kt GPLv3, swhitty/FlyingFox MIT, apple/swift-nio and swift-nio-transport-services Apache-2.0, swisspol/GCDWebServer BSD per README|1 / 20+|FlyingFox Swift tools 6.2, iOS 13+, includes tested async sockets with no external Apple-platform packages. NIO tools 6.1 adds channel plumbing and dependencies. Transport Services supplies Apple transports. GCDWebServer Objective-C and zlib includes WebDAV but archived since 2022, GitHub license detection inconclusive. Avoid maintaining a fork.|
+|Auth and config|AuthSecurity GPLv3, Apple Security, CryptoKit, Foundation, evgenyneu/keychain-swift wrapper|1 / 3|Native Keychain query and device-only secret avoid a wrapper dependency for one record. HTTP challenge via FlyingFox. UserDefaults suffices for port. No SQL schema yet.|
+|Lifecycle|SupervisorCore GPLv3, swift-server/swift-service-lifecycle Apache-2.0|2 / 1|Use supervisor’s desired spec comparison with Swift tasks. Extra signal and shutdown infrastructure unnecessary for a single foreground listener.|
+|Device health and UI|Metrics and Android activities GPLv3, UIKit, SwiftUI, Network|3 / 1|Android APIs unavailable. Thin Apple adapters expose actual samples and system Wi-Fi path. No polling daemon.|
+
+## Future candidates
+
+GitHub showed November or December 2026 pushes for the projects below. Estimates are for feasibility spikes vs full new engines (months or longer). Recheck transitive terms and actual device tests before adopting any.
+
+* Commands (5–10 days). holzschu/ios_system and a-shell report BSD-3-Clause. Investigate the former's SwiftPM 5.3 iOS framework for allowlisted in-process commands. a-shell is a full Xcode terminal including Python and Wasm. a-Shell-commands has no clear aggregate license. Audit each utility and interpreter, resource limits and cancellation separately.
+* Remote (2–10 days). tailscale/tailscale BSD-3-Clause Go core is distinct from the iPad app. Test that companion first. Binding currently excludes VPN addresses. apple/swift-nio-ssh Apache-2.0 Swift 6.1 iOS 13+ provides protocol machinery, still needs server policy, keys and SFTP subsystem. holzschu/network_ios BSD-3-Clause provides iOS client commands via XCFramework, not a server.
+* Compatibility (10–30 days). ish-app/ish Xcode emulator requires filesystem and CPU integration, unclear aggregate SPDX. utmapp/UTM Apache-2.0 frontend iOS 15+ includes separately licensed QEMU components. Only interpretation fits this scope. Memory and energy make both poor defaults.
+* Inference (3–10 days). ggml-org/llama.cpp MIT C/C++ with Apple builds vs ml-explore/mlx-swift MIT Swift 6.3 iOS 17+ Metal. Gate on model terms, device memory and sustained thermal tests. No model downloads in MVP.
