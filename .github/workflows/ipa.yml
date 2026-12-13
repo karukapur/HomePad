@@ -13,6 +13,7 @@ jobs:
           persist-credentials: false
       - run: sh scripts/test-https.sh
       - run: node --test scripts/dashboard.test.cjs
+      - run: python3 scripts/test-tailnet-client.py
       - run: bash scripts/package-ipa.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

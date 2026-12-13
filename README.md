@@ -168,3 +168,9 @@ bash scripts/build-linux.sh .build/LinuxRunner
 ```
 
 Reopen Xcode and build for a physical iPad. Start HTTPS and choose **Run fixed Linux guest once**. A passing result requires the embedded ARM64 ELF to check its guest PID and Linux uname and return status 42. The dashboard displays the result. Relaunch for a new boot. This build cannot accept guest binaries, run a shell or host guest services. Move LocalEngines/HomePadLinux.xcframework outside LocalEngines and re-resolve packages for a simulator build.
+
+### Verify the tailnet from a separate connection
+
+Install [Tailscale on iPad](https://tailscale.com/docs/install/ios) and [Tailscale on Android](https://tailscale.com/docs/install/android). Sign into the same tailnet and allow each VPN. Leave the iPad on Wi-Fi and turn Android Wi-Fi and tethering off. Verify Android has working cellular data and can reach the iPad in Tailscale. Keep HomePad foregrounded. In HTTPS mode select **VPN address only** and verify the candidate matches Tailscale on the iPad. Use a trusted PKCS#12 identity whose IP SAN covers this candidate, and approve only the Android Tailscale IPv4 address. Start the dashboard and the scalar linear demo. Use the displayed HTTPS URL in Android’s browser. Verify trust before signing in, run the demo and revoke it locally. Check that the old grant no longer works.
+
+On a remote client with Python 3, the read-only equivalent is `python3 scripts/check-tailnet.py IP --port 8800 --ca /path/to/public-ca.pem --demo`. Substitute the iPad Tailscale IP. The script prompts for the admin password and optional grant privately. It checks default denial, dashboard HTML, reported tunnel address, wrong grant rejection and demo output. It cannot determine whether the client is using cellular data. Record that separately. No public port forwarding is needed. Run the private service tests above on the approved endpoint. Keep static website hosting on the isolated LAN.

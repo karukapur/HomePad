@@ -2,15 +2,15 @@
 
 The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Generic iOS means an unsigned arm64 build. See the physical follow-up below for signed testing. No simulator, accelerator measurement or two-iPad run.
 
-|Capability|Host evidence|iPad evidence still required|
+|Capability|Host evidence|Device evidence and remaining checks|
 |---|---|---|
 |Dashboard, Files, sites, Scripts|XCTest, Node and Chrome loopback|Recheck existing workflows after adding TLS|
 |HTTPS and Tailscale companion|TLS curl 401/200, trust mismatch and address policy|PKCS#12 import, exact interface bind, outside-Wi-Fi reachability, path change and reconnect|
 |Restricted SSH and scoped SFTP|ssh, ssh-keygen, sftp and modern scp|Keychain persistence, interruption, memory and repeated sessions|
-|SQLite|Encrypted images, HTTPS access policy and restores|Data Protection and relaunch|
+|SQLite|Encrypted images, HTTPS access policy and restores|Physical Data Protection passed. Verify relaunch|
 |Core ML|CPU-only demo prediction and cancellation|Local imports and hardware profiling|
-|Camera|JPEG encode/decode, Vision on synthetic image, locked API|Consent, live output, orientation, interruption and thermal throttling|
-|Manual worker|Two host services with pinning, prediction and revocation|Distinct devices and identities, partition and reconnect|
+|Camera|JPEG encode/decode, Vision on synthetic image, locked API|Physical consent, VGA and remote stop passed. Verify denial, interruption and heat|
+|Manual worker|Host coordinator and two workers with rotation, disconnect and scheduling|Mac to physical iPad passed. Verify two iPads|
 |Linux|Fixed ARM64 guest checked uname and PID 1, returned status 42|Physical iPad ran the optional diagnostic and refused a second boot. No general-purpose guest|
 |MLX Swift|Optional iOS 17+ build, bounded dense JSON shape checks|Signed iPad13,4 demo output -13 on CPU and GPU requests. No MLX LM or GPU trace for MLX.|
 |Optional llama.cpp|arm64 macOS CPU and Metal requests, digest mismatch, cancellation, HTTPS JSON and SSE. Built arm64 simulator library only|iPad13,4 generated eight tokens per preference with synthetic weights. Pretrained SmolLM2 tested. Metal System Trace confirmed GPU compute. See BENCHMARKS|
