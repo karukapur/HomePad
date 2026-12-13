@@ -85,3 +85,9 @@ See [architecture](docs/ARCHITECTURE.md), [API](docs/API_COMPATIBILITY.md), [lim
 4. Choose a repeat interval and **Start schedule** to run immediately and every 1, 5 or 15 minutes. One job can run at a time. **Stop schedule** cancels it. Disconnecting the browser leaves the schedule running. **Turn off scripts** on iPad revokes access and clears the last ten results. Backgrounding HomePad, stopping the server or reaching 30 minutes also ends access.
 
 Each MicroPython run starts fresh. Use print for output. Keep source and standard output within 8 KiB each. Runs time out after five seconds. No drafts or schedules are saved across sessions. Use only trusted scripts. See [runtime limitations](docs/PLATFORM_LIMITATIONS.md).
+
+## Dashboard access
+
+Before starting the server, expand **Dashboard access** on iPad. Optionally enter the Mac’s private Wi-Fi IPv4 address. Only requests from that address can then reach dashboard routes, including Files and Scripts. The login remains required. Clear the field while stopped if the address changes. This setting leaves separately published websites accessible on the LAN.
+
+Use isolated local Wi-Fi only. HomePad does not offer remote HTTPS, Tailscale connectivity, SSH, SFTP or Homedroid Desktop pairing. Never forward these HTTP ports. See the [connectivity review](docs/REUSE_DECISIONS.md).

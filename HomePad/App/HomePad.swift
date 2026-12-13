@@ -12,6 +12,7 @@ struct ControlPanel: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("dashboardPort") private var port = "8800"
     @AppStorage("useUsernameAsPassword") private var simpleLogin = false
+    @AppStorage("allowedClient") private var client = ""
     @State private var choosing = false
     @State private var showCode = false
     @State private var shareLabel = ""
@@ -22,7 +23,7 @@ struct ControlPanel: View {
 
     private var spec: Listener? {
         guard let ip = wifi.ip, let value = UInt16(port) else { return nil }
-        return Listener(ip: ip, port: value)
+        return Listener(ip: ip, port: value, allowedClient: client.isEmpty ? nil : client)
     }
     private func share(_ folder: URL? = nil) {
         do {
@@ -50,6 +51,12 @@ struct ControlPanel: View {
                         TextField("1024–65535", text: $port).keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing).disabled(busy || service.active != nil)
                     }
+                    DisclosureGroup(client.isEmpty ? "Dashboard access · Private LAN" : "Dashboard access · " + client) {
+                        TextField("Allowed client IPv4 (optional)", text: $client)
+                            .keyboardType(.decimalPad).autocorrectionDisabled()
+                            .disabled(busy || service.active != nil)
+                        Text("Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
+                    }
                     if let active = service.active {
                         Text(verbatim: active.url).font(.title2.monospaced()).textSelection(.enabled)
                         Button("Stop server", role: .destructive) { stop() }
@@ -68,7 +75,7 @@ struct ControlPanel: View {
                                 } catch { message = "Start failed. Check Keychain, local network access and port." }
                             }
                         }.disabled(busy || spec == nil)
-                        if spec == nil { Text("Use private IPv4 Wi-Fi and a port from 1024 to 65535.") }
+                        if spec == nil { Text("Check the Wi-Fi and client IPv4 addresses and use a port from 1024 to 65535.") }
                     }
                     if !message.isEmpty { Text(message).foregroundStyle(.orange) }
                     Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)

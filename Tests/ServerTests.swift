@@ -8,6 +8,10 @@ final class ServerTests: XCTestCase {
         }
         XCTAssertNotNil(Listener(ip: "192.168.1.5", port: 8800))
         XCTAssertNil(Listener(ip: "10.0.0.1", port: 80))
+        for client in ["", "100.64.1.1", "127.0.0.1", "1.1.1.1", "10.0.0.999"] {
+            XCTAssertNil(Listener(ip: "10.0.0.1", port: 8800, allowedClient: client))
+        }
+        XCTAssertNotNil(Listener(ip: "10.0.0.1", port: 8800, allowedClient: "10.0.0.2"))
     }
 
     @MainActor func testLiveDashboard() async throws {
@@ -23,9 +27,15 @@ final class ServerTests: XCTestCase {
             let (data, response) = try await session.data(for: r)
             return ((response as! HTTPURLResponse).statusCode, data)
         }
+        let restricted = Listener(ip: spec.ip, port: spec.port, allowedClient: "192.168.1.2")!
+        try await server.start(restricted, password: password, device: sample)
+        let denied = try await request("/api/status")
+        XCTAssertEqual(denied.0, 403)
+        await server.stop()
+        let initialLogs = server.logs.count
         try await server.start(spec, password: password, device: sample)
         try await server.start(spec, password: password, device: sample)
-        XCTAssertEqual(server.logs.count, 1)
+        XCTAssertEqual(server.logs.count, initialLogs + 1)
         for key in [nil, "bad"] {
             let result = try await request("/api/status", key)
             XCTAssertEqual(result.0, 401)

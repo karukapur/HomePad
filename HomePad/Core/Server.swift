@@ -19,13 +19,22 @@ public struct Device: Encodable {
 
 public struct Listener: Equatable {
     public let ip: String, port: UInt16
-    public init?(ip: String, port: UInt16) {
-        let a = ip.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
-        guard port >= 1024, a.count == 4, a.map(String.init).joined(separator: ".") == ip,
-              a[0] == 10 || (a[0] == 192 && a[1] == 168) ||
-              (a[0] == 172 && (16...31).contains(a[1])) || ip == "127.0.0.1" else { return nil }
+    public let allowedClient: String?
+    public init?(ip: String, port: UInt16, allowedClient: String? = nil) {
+        guard port >= 1024, Self.isPrivate(ip) else { return nil }
+        if let allowedClient {
+            guard Self.isPrivate(allowedClient),
+                  ip == "127.0.0.1" || allowedClient != "127.0.0.1" else { return nil }
+        }
+        self.allowedClient = allowedClient
         self.ip = ip
         self.port = port
+    }
+    private static func isPrivate(_ ip: String) -> Bool {
+        let a = ip.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        guard a.count == 4, a.map(String.init).joined(separator: ".") == ip else { return false }
+        return a[0] == 10 || (a[0] == 192 && a[1] == 168) ||
+              (a[0] == 172 && (16...31).contains(a[1])) || ip == "127.0.0.1"
     }
     public var url: String { "http://\(ip):\(port)" }
 }
@@ -154,7 +163,9 @@ public struct Listener: Equatable {
         server = http
         await http.appendRoute("*") { [weak self] request in
             // Trust the socket peer only. Forwarding headers are client-controlled.
-            guard spec.accepts(request) else { return HTTPResponse(statusCode: .forbidden) }
+            guard spec.accepts(request),
+                  case let .ip4(peer, _) = request.remoteAddress,
+                  spec.allowedClient == nil || spec.allowedClient == peer else { return HTTPResponse(statusCode: .forbidden) }
             let header = request.headers[.authorization] ?? ""
             guard header.utf8.count < 256, SHA256.hash(data: Data(header.utf8)) == digest else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
