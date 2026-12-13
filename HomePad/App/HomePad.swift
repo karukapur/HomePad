@@ -407,11 +407,14 @@ private struct WorkerControls: View {
                 Text("Load a model to act as a worker. Set the worker’s allowed HTTPS client to the coordinator IP.")
             }
             if let localCode = service.codes[.node] {
-                Text("Selected worker · " + service.nodeAddress)
+                Text("Round robin · " + service.nodeAddress)
+                if !service.lastWorker.isEmpty { Text(service.lastWorker) }
                 if phase == .active { Text(localCode).monospaced() }
-                Button("Remove worker", role: .destructive) { service.disable(.node) }
-            } else {
+                Button("Remove all workers", role: .destructive) { service.disable(.node) }
+            }
+            if service.workerCount < 4 {
                 DisclosureGroup("Connect a worker for 30 minutes") {
+                    Text("Use the same model on all workers. Adding a worker rotates the browser code and shares future requests across the pool.")
                     TextField("Worker IPv4", text: $ip).keyboardType(.decimalPad)
                     TextField("Port", text: $port).keyboardType(.numberPad)
                     TextField("SHA-256 from worker screen", text: $fingerprint)
@@ -424,7 +427,7 @@ private struct WorkerControls: View {
                         Task {
                             defer { pairing = false; code = "" }
                             do { try await service.connectWorker(ip: ip, port: port, hash: fingerprint, code: code) }
-                            catch { self.error = "Check address, certificate, worker grant and network." }
+                            catch { self.error = "Check address, certificate, worker grant, model match and network." }
                         }
                     }.disabled(pairing)
                     if !error.isEmpty { Text(error).foregroundStyle(.orange) }

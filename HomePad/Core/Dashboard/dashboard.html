@@ -1268,7 +1268,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     <h2>Restricted SSH</h2><p id="sshStatus"></p>
   </div>
   <div class="card pad">
-    <h2>Cluster · selected worker</h2>
+    <h2>Cluster · round robin</h2>
     <p id="nodeStatus"></p>
     <div id="nodeTools" hidden>
       <div class="catalogueTools">
@@ -1276,7 +1276,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <input id="nodeInput" aria-label="Worker inputs as JSON" value='{"x":7}' maxlength="8192">
         <button class="btn ghost" id="nodeInfo">Check device and model</button>
         <button class="btn" id="nodeRun">Run on worker</button>
-        <button class="btn ghost" id="nodeRevoke">Remove worker</button>
+        <button class="btn ghost" id="nodeRevoke">Remove all workers</button>
       </div>
       <pre id="nodeResult" style="overflow:auto" role="status"></pre>
     </div>
@@ -1674,7 +1674,7 @@ function privateState(state) {
   if(!state?.generate)clearGeneration();
   $('#sshStatus').textContent=state?.ssh?'Listening on port '+state.ssh+' · Verify the fingerprint on iPad. User homepad · SFTP '+state.sftp:'Off · Approve one public key on iPad.';
   $('#nodeTools').hidden=!state?.node;
-  $('#nodeStatus').textContent=state?.node?'Selected · '+state.node:'Connect a worker on the coordinator iPad.';
+  $('#nodeStatus').textContent=state?.node?'Approved · '+state.node+(state.lastWorker?' · Last request '+state.lastWorker:''):'Connect a worker on the coordinator iPad.';
   if(!state?.node) clearNode();
   $('#mlTools').hidden=!state?.predict;
   $('#mlStatus').textContent=state?.predict?'Ready · Inspect model details for input names.':'Off · Load a model on iPad.';

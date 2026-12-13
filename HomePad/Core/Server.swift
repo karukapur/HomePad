@@ -124,7 +124,12 @@ public struct Listener: Equatable {
     }
     @Published public private(set) var certificateHash = ""
     @Published public private(set) var nodeAddress = ""
-    private var node: Worker?
+    @Published public private(set) var lastWorker = ""
+    public var workerCount: Int { nodes.count }
+    private var nodes: [Worker] = []
+    private var poolDigest: String?
+    private var poolRevision = UUID()
+    private var cursor = 0
     private var remoteJob: Task<Data, Error>?
 
     public func allowWorkerAccess() {
@@ -135,13 +140,22 @@ public struct Listener: Equatable {
 
     public func connectWorker(ip: String, port: UInt16, hash: String, code: String) async throws {
         guard let active, active.secure, let endpoint = Listener(ip: ip, port: port, allowedClient: active.ip, secure: true),
-              endpoint != active, node == nil else { throw URLError(.badURL) }
+              endpoint.url != active.url, nodes.count < 4, !nodes.contains(where: { $0.endpoint.url == endpoint.url }) else { throw URLError(.badURL) }
         let ticket = generation
         let worker = try Worker(endpoint: endpoint, fingerprint: hash, password: code)
-        _ = try await worker.send(Data("{}".utf8))
-        guard generation == ticket, node == nil, !Task.isCancelled else { throw CancellationError() }
-        node = worker
-        nodeAddress = endpoint.url
+        let revision = poolRevision
+        let response = try await worker.send(Data("{}".utf8))
+        guard generation == ticket, revision == poolRevision, remoteJob == nil, !Task.isCancelled else { throw CancellationError() }
+        guard let json = try JSONSerialization.jsonObject(with: response) as? [String: Any],
+              let result = json["result"] as? [String: Any], let digest = result["sha256"] as? String,
+              digest.count == 64, digest.allSatisfy(\.isHexDigit),
+              poolDigest == nil || poolDigest == digest else { throw URLError(.cannotParseResponse) }
+        poolRevision = UUID()
+        nodes.append(worker)
+        poolDigest = digest
+        nodeAddress = nodes.map { $0.endpoint.url }.joined(separator: ", ")
+        cursor = 0
+        lastWorker = ""
         grant(.node)
     }
 
@@ -412,7 +426,11 @@ public struct Listener: Equatable {
         }
         if feature == .node {
             remoteJob?.cancel()
-            node = nil
+            nodes.removeAll()
+            cursor = 0
+            poolRevision = UUID()
+            poolDigest = nil
+            lastWorker = ""
             nodeAddress = ""
         }
         if feature == .predict {
@@ -489,12 +507,18 @@ public struct Listener: Equatable {
                 }
                 return await complete(input, code: code)
             case .node:
-                guard let node else { return reject(.locked) }
+                guard !nodes.isEmpty else { return reject(.locked) }
+                let node = nodes[cursor]
+                cursor = (cursor + 1) % nodes.count
                 let task = Task { try await node.send(body) }
                 remoteJob = task
                 defer { remoteJob = nil }
                 do { data = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() }) }
-                catch { return reject(.badGateway) }
+                catch {
+                    if codes[feature] == code { lastWorker = node.endpoint.url + " · failed" }
+                    return reject(.badGateway)
+                }
+                if codes[feature] == code { lastWorker = node.endpoint.url + " · succeeded" }
             case .worker, .predict:
                 guard prediction == nil else { return reject(.conflict) }
                 guard let inference, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
@@ -766,7 +790,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "guest": active.secure ? guestState : "", "gguf": Self.ggufAvailable, "generate": codes[.generate] != nil, "generationMetrics": generationMetrics, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "guest": active.secure ? guestState : "", "gguf": Self.ggufAvailable, "generate": codes[.generate] != nil, "generationMetrics": generationMetrics, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "lastWorker": lastWorker, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

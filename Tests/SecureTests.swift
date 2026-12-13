@@ -141,9 +141,30 @@ final class SecureTests: XCTestCase {
         try await coordinator.connectWorker(ip: spec.ip, port: spec.port, hash: server.certificateHash, code: workerCode)
         let local = try XCTUnwrap(coordinator.codes[.node])
         try await post("node", local, #"{"inputs":{"x":7}}"#, 200, base: control.url)
+        XCTAssertEqual(coordinator.lastWorker, spec.url + " · succeeded")
+        let other = DashboardService(siteDirectory: URL(fileURLWithPath: root + "/second"))
+        let otherSpec = Listener(ip: spec.ip, port: UInt16.random(in: 52000...55000), allowedClient: spec.ip, secure: true)!
+        try await other.start(otherSpec, password: password, identity: identity) {
+            Device(model: "Another worker", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)
+        }
+        await other.loadModel(cpuOnly: true)
+        other.allowWorkerAccess()
+        let otherCode = try XCTUnwrap(other.codes[.worker])
+        try await coordinator.connectWorker(ip: spec.ip, port: otherSpec.port, hash: other.certificateHash, code: otherCode)
+        XCTAssertEqual(coordinator.workerCount, 2)
+        let pool = try XCTUnwrap(coordinator.codes[.node])
+        try await post("node", local, "{}", 403, base: control.url)
+        for expected in [spec, otherSpec, spec] {
+            try await post("node", pool, #"{"inputs":{"x":7}}"#, 200, base: control.url)
+            XCTAssertEqual(coordinator.lastWorker, expected.url + " · succeeded")
+        }
+        await other.stop()
+        try await post("node", pool, "{}", 502, base: control.url)
+        try await post("node", pool, "{}", 200, base: control.url)
         let peer = WorkerTestPeer(server: server, spec: spec, code: workerCode)
         try await peer.exercise()
-        try await post("node", local, "{}", 502, base: control.url)
+        try await post("node", pool, "{}", 502, base: control.url)
+        try await post("node", pool, "{}", 502, base: control.url)
         await coordinator.stop()
         XCTAssertNil(coordinator.codes[.node])
         server.disable(.predict)
