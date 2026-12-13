@@ -1,0 +1,47 @@
+# HomePad
+
+Use an iPad as a foreground server for a private, read-only health dashboard. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
+
+**Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. File hosting, shell access, application installation and background service are unavailable.
+
+## Build
+
+Use a Mac with full Xcode, Swift 6.2 or later and iOS platform support. Tested with Xcode 27.2 and Swift 6.4.2. Minimum iPadOS 16 for SwiftUI NavigationStack. SwiftPM fetches the pinned dependency on first build. No bootstrap needed.
+
+From the checkout root run
+
+```sh
+swift test
+node --test scripts/dashboard.test.cjs
+xcodebuild -project HomePad.xcodeproj -scheme HomePad -destination 'generic/platform=iOS' -derivedDataPath .build/ipad CODE_SIGNING_ALLOWED=NO build
+open HomePad.xcodeproj
+```
+
+Node 20+ is only needed for the dashboard checks. The generic build is unsigned and cannot be installed directly.
+
+## Install on your iPad
+
+1. Connect and unlock the iPad, trust the Mac and pair in Xcode. Under Settings → Privacy & Security on the iPad, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device), restart and confirm.
+2. In Xcode settings add your Apple Account. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Expect to rebuild and reinstall when the short-lived provisioning profile expires.
+3. Select the HomePad scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
+4. On private Wi-Fi, choose Start server. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
+
+## Verify from another computer
+
+Open the exact URL displayed in HomePad in a private browser window. Log in as **admin**. Check uptime changes, select a theme, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
+
+```sh
+read 'url?Dashboard URL including http and port: '
+curl -i "${url%/}/api/status"
+curl --fail --user admin "${url%/}/api/overview"
+```
+
+Expect 401 then JSON after entering the password. Stop the server and confirm the browser disconnects. Restart, background the app and check that the server stops. Change Wi-Fi and verify that a new start shows the new IP. Change the port while stopped and relaunch to check persistence. Close all private windows when done.
+
+If unavailable, check Local Network permission, private IPv4, port conflicts and router client isolation. Reopen the app and restart after a network change. Use the exact IP, no proxy or hostname. If signing fails, check the selected team, unique identifier and device readiness.
+
+## Verification scope
+
+The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The physical build attempt was blocked by disabled Developer Mode. Device UI, signing, Keychain persistence, LAN access, reconnect and power behavior still require device testing.
+
+See [architecture](docs/ARCHITECTURE.md), [API](docs/API_COMPATIBILITY.md), [limits](docs/PLATFORM_LIMITATIONS.md), [audit](docs/UPSTREAM_AUDIT.md), [reuse decisions](docs/REUSE_DECISIONS.md), [dependencies](docs/DEPENDENCIES.md) and [roadmap](docs/ROADMAP.md).
