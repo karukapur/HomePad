@@ -13,3 +13,5 @@ HomePad bundles the unmodified [MicroPython WebAssembly PyScript package 1.27.0]
 The HomePad app catalogue adapts the pinned GPL-3.0 Homedroid apps.json identifiers and labels and dashboard.html module grid. HomePad replaces Android installers with local service links, capability filters and compatibility descriptions.
 
 Media range responses adapt the pinned FlyingFox FileHTTPHandler.swift (MIT, Simon Whitty). HomePad uses bounded positional reads from the original authorized descriptor and validates single byte ranges including suffixes. The existing FlyingFox notice applies.
+
+SSH uses unmodified Apple SwiftNIO SSH, SwiftNIO and transitive packages at the revisions in docs/DEPENDENCIES.md. Copyright Apple Inc. and participating project contributors. Apache-2.0 including applicable Swift exceptions. Retain [bundled license and notice texts](HomePad/Core/Dashboard/SSH-Licenses.txt). The restricted session adapter follows the NIOSSHServer channel setup pattern and replaces the example authentication, process execution and forwarding policy.

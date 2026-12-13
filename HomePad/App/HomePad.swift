@@ -144,6 +144,7 @@ struct ControlPanel: View {
                     if service.active?.secure == true {
                         ModelControls(service: service)
                         WorkerControls(service: service)
+                        SSHControls(service: service)
                         CameraControls(service: service)
                         Section("SQLite · encrypted storage") {
                             if let code = service.codes[.database] {
@@ -156,8 +157,8 @@ struct ControlPanel: View {
                                 Text("Use 1–32 lowercase letters, digits or hyphens. Allow writes to create or restore a database. Backups require this device’s key.")
                                 Button("Allow database for 30 minutes") {
                                     do {
-                                        let key = try Credentials.load(database: true)
-                                        try service.enableDatabase(name: dbName, readOnly: readOnly, key: Data(base64Encoded: key) ?? Data())
+                                        let key = try Credentials.secret(service: "HomePad.database")
+                                        try service.enableDatabase(name: dbName, readOnly: readOnly, key: key)
                                         message = ""
                                     } catch { message = "Check the database name and Keychain." }
                                 }
@@ -374,5 +375,41 @@ private struct WorkerControls: View {
                 }
             }
         }.onChange(of: phase) { if $0 == .background { code = "" } }
+    }
+}
+
+private struct SSHControls: View {
+    @ObservedObject var service: DashboardService
+    @State private var key = ""
+    @AppStorage("sshPort") private var port = "2222"
+    @State private var busy = false
+    @State private var message = ""
+    var body: some View {
+        Section("Restricted SSH") {
+            if let number = service.sshPort {
+                Text("homepad · port \(String(number)) · host fingerprint")
+                Text(service.hostFingerprint).font(.caption.monospaced()).textSelection(.enabled)
+                Button("Revoke key and close sessions", role: .destructive) {
+                    Task { await service.stopSSH() }
+                }
+            } else {
+                Text("Allow the approved HTTPS client to run built-in commands only. Paste a public key, never a private key.")
+                TextField("Port", text: $port).keyboardType(.numberPad)
+                TextField("ssh-ed25519 …", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Allow commands for 30 minutes") {
+                    guard let number = UInt16(port) else { message = "Invalid port"; return }
+                    busy = true
+                    message = ""
+                    Task {
+                        defer { busy = false }
+                        do {
+                            try await service.startSSH(port: number, authorizedKey: key, hostKey: Credentials.secret(service: "HomePad.ssh"))
+                            key = ""
+                        } catch { message = "Check Ed25519 public key, Keychain and port." }
+                    }
+                }.disabled(busy || key.isEmpty)
+                if !message.isEmpty { Text(message).foregroundStyle(.orange) }
+            }
+        }
     }
 }

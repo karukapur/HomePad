@@ -1265,6 +1265,9 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <section data-view="private" hidden>
   <div class="page-head"><div><h1>Private services</h1><div class="sub" id="privateStatus">Checking transport…</div></div></div>
   <div class="card pad">
+    <h2>Restricted SSH</h2><p id="sshStatus"></p>
+  </div>
+  <div class="card pad">
     <h2>Cluster · selected worker</h2>
     <p id="nodeStatus"></p>
     <div id="nodeTools" hidden>
@@ -1499,7 +1502,8 @@ function catalogueEntries(state) {
     ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
     ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
     ['Cluster','Native','Manually approve a worker for remote predictions.',state.secure?'private':null,state.node || 'No worker','modules'],
-    ['SSH and SFTP','Unsupported','No SSH server is bundled. Use Files for local transfers.'],
+    ['Restricted SSH','Native','Enable on iPad with a client Ed25519 public key. No shell or forwarding.',state.secure?'private':null,state.ssh?'Port '+state.ssh:'Off','terminal'],
+    ['SFTP','Unsupported','Use Files for scoped transfers.'],
     ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
     ...upstreamApps.map(([id,name])=>[name,'Unsupported','The Homedroid package for '+id+' needs an Android or Linux runtime.'])
   ];
@@ -1592,6 +1596,7 @@ async function workerRequest(info){
 $('#nodeInfo').onclick=()=>workerRequest(true);
 $('#nodeRun').onclick=()=>workerRequest(false);
 function privateState(state) {
+  $('#sshStatus').textContent=state?.ssh?'Listening on port '+state.ssh+' · Verify the fingerprint on iPad. Use ssh -p '+state.ssh+' homepad@'+location.hostname+' help':'Off · Approve one public key on iPad.';
   $('#nodeTools').hidden=!state?.node;
   $('#nodeStatus').textContent=state?.node?'Selected · '+state.node:'Connect a worker on the coordinator iPad.';
   if(!state?.node) clearNode();

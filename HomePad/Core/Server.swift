@@ -128,6 +128,56 @@ public struct Listener: Equatable {
         return header.utf8.count < 256 && SHA256.hash(data: Data(header.utf8)) == SHA256.hash(data: Data(expected.utf8))
     }
 
+    private var ssh: RestrictedSSH?
+    private var sshExpiry: Task<Void, Never>?
+    private var sshID = UUID()
+    @Published public private(set) var sshPort: UInt16?
+    @Published public private(set) var hostFingerprint = ""
+
+    public func startSSH(port: UInt16, authorizedKey: String, hostKey: Data) async throws {
+        guard let active, let peer = active.allowedClient, active.secure, port >= 1024,
+              port != active.port, ssh == nil else { throw RestrictedSSH.Failure.denied }
+        let id = sshID
+        let service = try RestrictedSSH(key: hostKey, authorizedLine: authorizedKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                                        peer: peer, event: { [weak self] event in
+            Task { @MainActor in
+                if self?.sshID == id { self?.record(event) }
+            }
+        }) { [weak self] command in
+            await self?.utility(command, id: id)
+        }
+        ssh = service
+        do { try await service.start(ip: active.ip, port: port) }
+        catch {
+            if ssh === service { await stopSSH() }
+            throw error
+        }
+        guard ssh === service else { await service.stop(); throw CancellationError() }
+        sshPort = port
+        hostFingerprint = service.fingerprint
+        record("Restricted SSH started")
+        sshExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1800)) } catch { return }
+            if self?.sshID == id { await self?.stopSSH() }
+        }
+    }
+
+    private func utility(_ command: String, id: UUID) -> String? {
+        guard sshID == id, sshPort != nil, let deviceSample else { return nil }
+        return Scripts.utility(command, device: deviceSample(), uptime: uptime)
+    }
+
+    public func stopSSH() async {
+        guard let current = ssh else { return }
+        sshID = UUID()
+        ssh = nil
+        sshPort = nil
+        hostFingerprint = ""
+        sshExpiry?.cancel()
+        await current.stop()
+        record("SSH access revoked")
+    }
+
     private var inference: Inference?
     private var loading: Task<Inference, Error>?
     private var prediction: Task<Data, Error>?
@@ -386,6 +436,7 @@ public struct Listener: Equatable {
         server = nil
         worker = nil
         previous?.cancel()
+        await stopSSH()
         await stopWebsites()
         await disableFiles()
         await listener?.stop()
@@ -473,6 +524,7 @@ public struct Listener: Equatable {
                 deviceSample = nil
                 active = nil
                 server = nil
+                await stopSSH()
                 await stopWebsites()
                 await disableFiles()
                 record("Listener ended. Check Wi-Fi and port.")
@@ -512,6 +564,10 @@ public struct Listener: Equatable {
             return HTTPResponse(statusCode: .ok, headers: headers, body: html)
         }
         var services = [["name": name, "state": "running", "id": id]] + sites.services()
+        if let sshPort {
+            services.append(["id": "ssh", "name": "Restricted SSH", "state": "listening", "backend": "SwiftNIO SSH",
+                "endpoint": active.ip + ":" + String(sshPort), "security": "Ed25519"])
+        }
         for feature in Feature.allCases where codes[feature] != nil {
             services.append(["name": feature.label, "state": "ready", "id": feature.rawValue,
                 "backend": feature == .node ? "remote" : "native", "endpoint": "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
@@ -530,7 +586,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "ssh": sshPort ?? 0, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

@@ -61,24 +61,29 @@ import FlyingFox
         history = Array(history.prefix(10))
     }
 
+    static func utility(_ command: String, device: Device, uptime: Int) -> String? {
+        let result: String
+        switch command {
+        case "date": result = Date().ISO8601Format()
+        case "uptime": result = "Dashboard up \(uptime) seconds"
+        case "df -h": result = device.storageFreeMb.map { "\($0) MiB available on iPad" } ?? "Storage unavailable"
+        case "uname": result = device.model + " " + device.system
+        case "help": result = "date, uptime, df -h, uname, echo TEXT"
+        default:
+            guard command.hasPrefix("echo ") else { return nil }
+            result = String(command.dropFirst(5))
+        }
+        return result
+    }
+
     private func execute(_ job: Job) {
         guard let sample, !running, Date() < expires else { return }
         let (device, uptime) = sample()
         if job.language == "command" {
             let command = job.source.trimmingCharacters(in: .whitespacesAndNewlines)
-            let result: String
-            switch command {
-            case "date": result = Date().ISO8601Format()
-            case "uptime": result = "Dashboard up \(uptime) seconds"
-            case "df -h": result = device.storageFreeMb.map { "\($0) MiB available on iPad" } ?? "Storage unavailable"
-            case "uname": result = device.model + " " + device.system
-            case "help": result = "date, uptime, df -h, uname, echo TEXT"
-            default:
-                guard command.hasPrefix("echo ") else {
-                    record(job.language, "Failed", "Unsupported command. Enter help for the list.")
-                    return
-                }
-                result = String(command.dropFirst(5))
+            guard let result = Self.utility(command, device: device, uptime: uptime) else {
+                record(job.language, "Failed", "Unsupported command. Enter help for the list.")
+                return
             }
             record(job.language, "Completed", result)
             return

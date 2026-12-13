@@ -4,18 +4,22 @@ import Network
 import Security
 
 enum Credentials {
-    static func load(rotate: Bool = false, secure: Bool = false, database: Bool = false) throws -> String {
+    static func load(rotate: Bool = false, secure: Bool = false) throws -> String {
+        try secret(service: secure ? "HomePad.https" : "HomePad.dashboard", count: 18, rotate: rotate).base64EncodedString()
+    }
+
+    static func secret(service: String, count: Int = 32, rotate: Bool = false) throws -> Data {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: database ? "HomePad.database" : secure ? "HomePad.https" : "HomePad.dashboard", kSecAttrAccount as String: "admin"]
+            kSecAttrService as String: service, kSecAttrAccount as String: "admin"]
         var read = query
         read[kSecReturnData as String] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(read as CFDictionary, &result)
         if !rotate, status == errSecSuccess, let data = result as? Data {
-            return data.base64EncodedString()
+            return data
         }
         guard status == errSecItemNotFound || status == errSecSuccess else { throw CocoaError(.fileReadNoPermission) }
-        var bytes = [UInt8](repeating: 0, count: database ? 32 : 18)
+        var bytes = [UInt8](repeating: 0, count: count)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -25,7 +29,7 @@ enum Credentials {
             ? SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
             : SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil)
         guard saved == errSecSuccess else { throw CocoaError(.fileWriteUnknown) }
-        return Data(bytes).base64EncodedString()
+        return Data(bytes)
     }
 }
 
