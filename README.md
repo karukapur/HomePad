@@ -26,6 +26,8 @@ Node 20+ is only needed for the dashboard checks. The generic build is unsigned 
 3. Select the HomePad scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
 4. On private Wi-Fi, choose Start server. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
 
+The default password is randomly generated. For isolated development only, stop the server and enable **Use admin as password** to use `admin` for both fields. Anyone who can reach HomePad can guess this login. The setting persists on the device. Disable it while stopped to restore the Keychain password.
+
 ## Verify from another computer
 
 Open the exact URL displayed in HomePad in a private browser window. Log in as **admin**. Check uptime changes, select a theme, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
@@ -42,6 +44,6 @@ If unavailable, check Local Network permission, private IPv4, port conflicts and
 
 ## Verification scope
 
-The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The physical build attempt was blocked by disabled Developer Mode. Device UI, signing, Keychain persistence, LAN access, reconnect and power behavior still require device testing.
+The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The developer confirmed a signed launch on an iPad. Keychain persistence, LAN access, reconnect and power behavior still require device testing.
 
 See [architecture](docs/ARCHITECTURE.md), [API](docs/API_COMPATIBILITY.md), [limits](docs/PLATFORM_LIMITATIONS.md), [audit](docs/UPSTREAM_AUDIT.md), [reuse decisions](docs/REUSE_DECISIONS.md), [dependencies](docs/DEPENDENCIES.md) and [roadmap](docs/ROADMAP.md).

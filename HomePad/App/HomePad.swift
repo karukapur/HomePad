@@ -10,6 +10,7 @@ struct ControlPanel: View {
     @StateObject private var wifi = WiFi()
     @Environment(\.scenePhase) private var phase
     @AppStorage("dashboardPort") private var port = "8800"
+    @AppStorage("useUsernameAsPassword") private var simpleLogin = false
     @State private var mode = false
     @State private var busy = false
     @State private var secret = ""
@@ -49,7 +50,7 @@ struct ControlPanel: View {
                                 defer { busy = false }
                                 guard phase == .active, spec == self.spec else { return }
                                 do {
-                                    try await service.start(spec, password: Credentials.load(), device: snapshot)
+                                    try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(), device: snapshot)
                                     if phase == .background || spec != self.spec { stop() }
                                 } catch { message = "Start failed. Check Keychain, local network access and port." }
                             }
@@ -60,16 +61,23 @@ struct ControlPanel: View {
                     Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)
                 }
                 Section("Browser login · admin") {
-                    Button(secret.isEmpty ? "Reveal password" : "Hide password") {
-                        do { secret = secret.isEmpty ? try Credentials.load() : "" }
-                        catch { message = "Keychain unavailable" }
-                    }
-                    if !secret.isEmpty && phase == .active { Text(secret).monospaced().textSelection(.enabled) }
-                    if service.active == nil {
-                        Button("Generate new password") {
-                            do { secret = try Credentials.load(rotate: true) }
+                    Toggle("Use admin as password", isOn: $simpleLogin)
+                        .disabled(busy || service.active != nil)
+                        .onChange(of: simpleLogin) { _ in secret = "" }
+                    if simpleLogin {
+                        Text("Anyone who can reach the dashboard can guess this login. Use only on isolated Wi-Fi.").foregroundStyle(.orange)
+                    } else {
+                        Button(secret.isEmpty ? "Reveal password" : "Hide password") {
+                            do { secret = secret.isEmpty ? try Credentials.load() : "" }
                             catch { message = "Keychain unavailable" }
-                        }.disabled(busy)
+                        }
+                        if !secret.isEmpty && phase == .active { Text(secret).monospaced().textSelection(.enabled) }
+                        if service.active == nil {
+                            Button("Generate new password") {
+                                do { secret = try Credentials.load(rotate: true) }
+                                catch { message = "Keychain unavailable" }
+                            }.disabled(busy)
+                        }
                     }
                 }
                 Section("Device") {
@@ -90,7 +98,10 @@ struct ControlPanel: View {
             .navigationTitle("HomePad")
         }
         .preferredColorScheme(mode ? .dark : nil)
-        .onAppear { UIDevice.current.isBatteryMonitoringEnabled = true }
+        .onAppear {
+                UIDevice.current.isBatteryMonitoringEnabled = true
+                if CommandLine.arguments.contains("--use-username-as-password") { simpleLogin = true }
+            }
         .onChange(of: mode) { UIApplication.shared.isIdleTimerDisabled = $0 && service.active != nil }
         .onChange(of: service.active) { if $0 == nil { mode = false } }
         .onChange(of: wifi.ip) { _ in if service.desired != nil { stop() } }

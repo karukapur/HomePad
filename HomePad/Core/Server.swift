@@ -31,6 +31,7 @@ public struct Listener: Equatable {
 }
 
 @MainActor public final class DashboardService: ObservableObject {
+    public nonisolated static let username = "admin"
     public let id = "dashboard"
     public let name = "Dashboard"
     @Published public private(set) var desired: Listener?
@@ -63,14 +64,14 @@ public struct Listener: Equatable {
     }
 
     public func start(_ spec: Listener, password: String, device: @escaping @MainActor () -> Device) async throws {
-        guard password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
+        guard password == Self.username || password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
         if desired == spec, server != nil { return }
         let ticket = generation + 1
         await stop()
         guard ticket == generation else { throw CancellationError() }
         let address = try sockaddr_in.inet(ip4: spec.ip, port: spec.port)
         let http = HTTPServer(config: .init(address: address, timeout: 5, sharedRequestReplaySize: 0, logger: .disabled))
-        let credential = "Basic " + Data("admin:\(password)".utf8).base64EncodedString()
+        let credential = "Basic " + Data("\(Self.username):\(password)".utf8).base64EncodedString()
         let digest = SHA256.hash(data: Data(credential.utf8))
         guard let resource = Bundle.module.url(forResource: "dashboard", withExtension: "html") else {
             throw CocoaError(.fileNoSuchFile)

@@ -49,7 +49,11 @@ final class ServerTests: XCTestCase {
         await server.stop()
         XCTAssertNil(server.active)
         do { _ = try await request("/"); XCTFail("still listening") } catch {}
-        try await server.start(spec, password: password, device: sample)
+        try await server.start(spec, password: "admin", device: sample)
+        let simple = try await request("/api/status", "admin")
+        XCTAssertEqual(simple.0, 200)
+        let old = try await request("/api/status", password)
+        XCTAssertEqual(old.0, 401)
         XCTAssertEqual(server.active, spec)
         await server.stop()
     }
