@@ -69,3 +69,49 @@ Estimates compare integration and new work in days. All upstream Android referen
 |Multi-device · Cluster.kt uses mutual TLS and a proxy|[Swift Distributed Actors](https://github.com/apple/swift-distributed-actors) Apache-2.0 or Apple Network.framework, 10–20 / 30+|Defer. Neither gives the existing peer trust protocol directly. Avoid forwarding credentials. Need two-device certificate pairing, revocation and partition recovery tests.|
 |Webcam · CameraService.kt uses Android Camera2|AVFoundation system SDK or [HaishinKit](https://github.com/HaishinKit/HaishinKit.swift) BSD-3-Clause, 5–12 / 20+|Defer. The streaming library targets different transports from desktop MJPEG. Require encrypted delivery, explicit device consent, visible capture control, interruption handling and frame-rate tests. No camera permission requested.|
 |Interoperability · desktop-protocol.md and Cluster.kt|Adapt GPLv3 desktop fixtures or use separate dashboards, 5–10 / 20+|Keep independent dashboards. Matching HTTP ports and CSS do not confer API compatibility. Require authenticated version negotiation, cross-platform pairing tests and explicit grants before any translation.|
+
+## Advanced work · 2026-12-13
+
+Read with UPSTREAM_AUDIT and the earlier matrices. Days represent integration / greenfield estimates. Below are screening results, not license clearance. The inventory records candidate HEAD, repository license hint and last push. NOASSERTION and None require manual review. No candidate code imported. Prefer existing tested SDKs and a small Swift adapter, retaining iOS 16.
+
+|Area and source|Decision, effort and gates|
+|---|---|
+|AuthSecurity.kt, SupervisorCore.kt, swift-service-lifecycle/Sources|Adapt failure budgets, foreground state and pressure handling in Swift 1–2 / 4. Signal-oriented package adds no UIKit lifecycle support. Test cooldown, teardown and retry caps.|
+|Tailscale.kt and tailscale/cmd, swift-nio-ssl/Sources|External iOS app and Network.framework TLS with Security PKCS#12, 4–8 / months. No Go daemon, VPN entitlement or second HTTP parser. Verify exact peer and certificate externally. CGNAT alone proves nothing.|
+|SshAdmin.kt, LinuxRunner OpenSSH, openssh-portable/sshd.c, GitLab libssh/libssh-mirror c22f6401d870a2b2dda5bcc0f5a9b61ff89b404b src/server.c (LGPL family), Citadel/Sources and swift-nio-ssh/Sources|Spike Citadel server subsystem over NIO before adding C transport or a guest. 15–30 / months. Check fork and crypto transitive terms, iOS builds and upstream channel tests. Require key revocation and FileStore confinement.|
+|SQLite, GRDB/Core, SQLCipher/src, libsql, PostgreSQL/src, Redis and Valkey/src|System SQLite plus CryptoKit 3–6 / months for bounded records. No raw SQL or native daemon, no second SQLite build. SQLCipher merits a build for larger stores. Guest daemons require process lifecycle and separate licenses. Test bound values, restore and corrupt data.|
+|LlamaRuntime.kt, MLX Swift LM/Libraries, examples, LocalLLMClient/Sources, swift-transformers/Sources, llama.cpp/ggml, coremltools|System Core ML and NaturalLanguage 3–6 / months for small local predictions. MLX LM and llama.cpp 10–20 each for generation. Reuse upstream tokenizer tests and kernels. Require model rights and memory measurements before heavy Metal builds. Accelerate alone lacks a model loader.|
+|Alpine.kt, LinuxRunner, iSH/emu, UTM, a-Shell and ios_system|Headless LinuxRunner experiment 30–60 / years. See audit. iSH shares process assumptions, UTM adds full guest memory and QEMU, command libraries lack Linux ABI. Repeat upstream ARM64 tests after changes.|
+|Cluster.kt, mycellm, rmcluster, llama.cpp/tools/rpc|Bonjour NWBrowser or manual registration plus mutual TLS 15–30 / months. MultipeerConnectivity adds session semantics and cannot reuse browser HTTPS directly. No unauthenticated tensor RPC. Require pairing and partition tests.|
+|CameraService.kt, WebRTC SDK, HaishinKit|AVFoundation, Core Image JPEG and Vision 4–8 / months. Still frame polling avoids a media server and transcoding. WebRTC needs signaling, a publisher alone cannot serve browsers. Consider VideoToolbox for higher rates after thermal and interruption tests.|
+
+Candidate inventory follows. Existing pinned dependencies and SDKs are listed separately in DEPENDENCIES.
+    holzschu/a-shell 2a9da22831451884cb30c397b8348ed432e76c63 BSD-3-Clause 2026-12-13T12:59:18Z
+    holzschu/ios_system 311c82db5f8b3b5b40595e76af71206fdc979cc9 BSD-3-Clause 2026-12-13T10:50:31Z
+    utmapp/UTM 3d4b8d8cb1ce93a8b1a9610695c12487685f0c15 Apache-2.0 2026-11-18T09:02:56Z
+    tailscale/tailscale d901013859d26af2d9c08e1e8622b35216499700 BSD-3-Clause 2026-12-13T12:28:02Z
+    ish-app/ish 35bf43d137364ebbbc155be7d1d7aa980b49333d NOASSERTION 2026-12-07T08:09:25Z
+    apple/swift-nio-ssh 787f7de9f6b952338cb4af7378fe12ad111c1804 Apache-2.0 2026-12-09T10:14:48Z
+    apple/swift-nio-ssl 768034b4c74b83e6ec29e2f3532a8e662ca2bdea Apache-2.0 2026-12-11T17:34:02Z
+    apple/swift-nio e2f141b57716e2d6204cbd2348754b39ae156a85 Apache-2.0 2026-12-11T15:43:22Z
+    openssh/openssh-portable d1fbebca70af4d1dd990a7a72b11c5434e79d2ff NOASSERTION 2026-12-13T11:49:42Z
+    orlandos-nl/Citadel ae8562f895de06ccb86fdb1cbb65fd99c8976e12 MIT 2026-06-12T15:11:41Z
+    ml-explore/mlx-swift-examples ef1084dd5692611a8758b24b07efdad5404ac3ce MIT 2026-11-09T17:17:59Z
+    ml-explore/mlx-swift-lm 191bdfa76336a5103bc5e8d8687f03ba57cc4532 MIT 2026-12-11T23:00:27Z
+    ml-explore/mlx-swift 5062160f61fc7e5d9e0612ad507f3b412085200b MIT 2026-12-12T00:31:56Z
+    tattn/LocalLLMClient b68f71244baf308469a190cce4f54edf2fde4887 MIT 2026-08-26T11:34:25Z
+    ggml-org/llama.cpp 1e9833634c24256df310081363d95835989b54fe MIT 2026-12-13T16:04:07Z
+    huggingface/swift-transformers bd29696aa427a913812c7ef5cb03874633b04bfa Apache-2.0 2026-11-06T11:11:20Z
+    apple/coremltools a207b1a3452eafe02f2d870f486287834af2c82d BSD-3-Clause 2026-09-30T16:18:33Z
+    groue/GRDB.swift ba709ef3c4976c5bde0eea7e997d6a7e31ac1c8d MIT 2026-12-11T11:53:19Z
+    sqlcipher/sqlcipher 367f8d64f4252a7c1dd478a56ebe4b31c66b1867 BSD-3-Clause 2026-12-01T15:01:09Z
+    postgres/postgres 53f0278cba36102a3a1d05d7fbfb310884780dca NOASSERTION 2026-12-12T23:29:36Z
+    tursodatabase/libsql bb96e508ea6b84c95ae645a7a7ef0fd677631ad4 MIT 2026-12-07T10:59:20Z
+    valkey-io/valkey b72ba78bf2a949655531e973d587b07e94a77969 BSD-3-Clause 2026-12-13T11:07:24Z
+    mycellm/mycellm 2465f52c86e91b9237ce9fb3a27b8691e82ceab6 Apache-2.0 2026-08-25T06:43:22Z
+    redis/redis 7c82d02d03316a10acdbf56de160219f87dc5682 NOASSERTION 2026-12-13T13:11:42Z
+    rmcluster/ios-app c8e4bd8e49eecd642f04ec8defd3457cfffb89c1 None 2026-06-04T04:41:06Z
+    webrtc-sdk/webrtc dd2c26b5a752e1d42f43c28fab507de68ffbd4c1 BSD-3-Clause 2026-12-13T09:55:21Z
+    mcxiaoke/SwiftBonjour unresolved
+    swift-server/swift-service-lifecycle 41bfb86163f6f159a1865ec14b34c66016713fdb Apache-2.0 2026-11-25T04:43:30Z
+    shogo4405/HaishinKit.swift f09220b7b37491adffe8c9d570be711eaf90df70 BSD-3-Clause 2026-12-13T09:11:36Z
