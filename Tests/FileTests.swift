@@ -7,7 +7,7 @@ final class FileTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try FileStore(directory: root)
-        let server = DashboardService()
+        let server = DashboardService(siteDirectory: root.appendingPathComponent(".sites"))
         let spec = Listener(ip: "127.0.0.1", port: UInt16.random(in: 30000...48000))!
         try await server.start(spec, password: "admin") {
             Device(model: "Test", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)

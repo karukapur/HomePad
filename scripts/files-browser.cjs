@@ -32,6 +32,27 @@ const fs = require('node:fs');
     page.once('dialog', d => d.accept());
     await page.click('[data-act="delete"]');
     await page.getByText('This folder is empty.').waitFor();
+    const folder = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'hp-example-'));
+    try {
+      fs.mkdirSync(folder+'/assets');
+      fs.writeFileSync(folder+'/index.html','<title>Hosted</title><script src="assets/app.js"></script>');
+      fs.writeFileSync(folder+'/assets/app.js','document.title="Script loaded"');
+      await page.click('[data-tab="deploys"]');
+      await page.setInputFiles('#siteFolder',folder);
+      await page.getByText(/Uploaded to HomePad Files/).waitFor();
+      await page.fill('#siteName','browser-demo');
+      await page.fill('#sitePort',String(8100+Math.floor(Math.random()*400)));
+      await page.click('#publishSite');
+      page.once('dialog', d => d.accept());
+      await page.click('[data-operation="start"]');
+      const url = await page.locator('#depList a').getAttribute('href');
+      const site = await browser.newPage();
+      await site.goto(url);
+      await site.waitForFunction(()=>document.title==='Script loaded');
+      await page.click('[data-operation="stop"]');
+      await page.waitForSelector('[data-operation="start"]');
+      await page.click('[data-tab="files"]');
+    } finally { fs.rmSync(folder,{recursive:true}); }
     await page.click('[data-act="lock"]');
     assert.ok(await page.locator('#unlockFiles').isVisible());
     console.log('Browser file round trip passed');

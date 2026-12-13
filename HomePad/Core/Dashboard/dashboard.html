@@ -1125,7 +1125,7 @@ html[data-skin^="el-capitane"] dialog[open] { animation: mac-sheet .32s var(--ea
 @keyframes mac-sheet { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
 html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html[data-skin^="el-capitane"] .side, html[data-skin^="el-capitane"] .top { background: var(--surface); } }
-[data-view="files"] [hidden] { display:none!important }
+[data-view="deploys"] [hidden], [data-view="files"] [hidden] { display:none!important }
 </style>
 </head>
 <body>
@@ -1217,6 +1217,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <!-- Adapted 2026-12-13 from Homedroid, sudiptacmd and contributors, GPL-3.0 -->
 <div class="ng solo"><div class="ng-items"><a href="#logs" data-tab="logs"><svg class="i"><use href="#i-menu"/></svg><span class="nav-label">Server logs</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a href="#files" data-tab="files"><svg class="i"><use href="#i-folder"/></svg><span class="nav-label">Files</span></a></div></div>
+<div class="ng solo"><div class="ng-items"><a title="Websites" href="#deploys" data-tab="deploys"><svg class="i"><use href="#i-deploy"/></svg><span class="nav-label">Websites</span></a></div></div>
 </nav></aside>
   <header class="top">
     <button class="btn ghost icon" id="navToggle" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
@@ -1228,6 +1229,36 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <div class="page-head"><div><h1>Overview</h1><div class="sub" id="ovSub"></div></div></div>
 <div class="stats" id="stats"></div>
 <h2>Services</h2><div class="card pad row" id="service"></div>
+</section>
+<section data-view="deploys" hidden>
+  <div class="page-head"><div><h1>Websites</h1><div class="sub">Serve static sites from this iPad on your private network.</div></div>
+    <button class="btn" id="reloadSites">Refresh</button>
+  </div>
+  <div class="stack">
+    <div id="siteAccess" class="card pad stack">
+      <strong>Connect HomePad Files to manage websites</strong>
+      <div>On your iPad, choose Share HomePad Files. Enter the code in Files, then return here.</div>
+      <div><a class="btn primary" href="#files">Open Files</a></div>
+    </div>
+    <form class="card pad stack" id="siteForm" hidden>
+      <strong>Deploy a static site</strong>
+      <div class="row">
+        <label class="grow">Site name<input id="siteName" required maxlength="40" pattern="[a-z0-9][a-z0-9\-]{0,39}" placeholder="my-site" title="Lowercase letters, numbers and hyphens"></label>
+        <label>Port<input id="sitePort" required type="number" min="8000" max="9999" value="8080"></label>
+      </div>
+      <label>Folder in HomePad Files<input id="sitePath" required placeholder="e.g. Projects/my-site"></label>
+      <div class="row">
+        <button class="btn" type="button" id="pickSite"><svg class="i"><use href="#i-upload"/></svg>Upload site folder</button>
+        <input type="file" id="siteFolder" class="hidden" webkitdirectory multiple>
+        <span class="hint">Or choose Deploy folder in <a href="#files">Files</a>.</span>
+      </div>
+      <label class="check"><input type="checkbox" id="siteSPA">Serve index.html for missing extensionless paths</label>
+      <div class="hint">Use a built folder with index.html at the top. Deployment creates a separate copy. A running site is visible without login to anyone who can reach its port on your LAN.</div>
+      <div><button class="btn primary" id="publishSite">Deploy copy</button></div>
+    </form>
+    <div id="siteMessage" role="status"></div>
+    <div id="depListView"><div class="grid" id="depList"></div></div>
+  </div>
 </section>
     <section data-view="files" hidden>
       <div class="page-head"><div><h1>Files</h1><div class="sub">Share files with your iPad over local Wi-Fi.</div></div></div>
@@ -1244,6 +1275,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <span class="hint" id="fFree"></span>
         <button class="btn ghost" data-act="refresh">Refresh</button><button class="btn ghost" data-act="lock">Disconnect</button>
         <div class="grow"></div>
+        <button class="btn" id="hostFolder" data-act="host" hidden>Deploy folder</button>
         <button class="btn" data-act="mkdir" title="New folder"><svg class="i"><use href="#i-folder-plus"/></svg><span class="lbl">New folder</span></button>
         <button class="btn primary" data-act="pickFiles"><svg class="i"><use href="#i-upload"/></svg>Upload</button>
         <input type="file" id="fPick" multiple class="hidden">
@@ -1289,14 +1321,14 @@ function menu(open) {
 $('#navToggle').onclick = () => menu(true);
 $('#navClose').onclick = $('#navBackdrop').onclick = () => menu(false);
 function navigate() {
-  const tab = location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
+  const tab = location.hash === '#deploys' ? 'deploys' : location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
+  if (tab === 'deploys') $('#reloadSites').click();
 }
 $('.nav').onclick = () => menu(false);
 window.onhashchange = navigate;
-navigate();
 function renderOverview(d) {
   const s = d.status;
   $('#ovSub').textContent = s.model + ' · ' + s.system + ' · ' + s.ips[0];
@@ -1306,6 +1338,8 @@ function renderOverview(d) {
     ['Thermal state',s.thermal],['CPU cores',s.metrics.cores],['Port',location.port]];
   $('#stats').innerHTML = stats.map(([k,v]) => `<div class="card stat"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('');
   $('#service').textContent = d.services.map(x=>x.name+' · '+x.state).join(', ');
+  if (location.hash === '#deploys' && !siteBusy && d.services.some(x=>x.id?.startsWith('site-') &&
+      !sites.some(s=>'site-'+s.id === x.id && s.state === x.state))) $('#reloadSites').click();
   $('#events').textContent = d.logs.join('\n');
   $('#health').textContent = 'Online';
 }
@@ -1334,6 +1368,8 @@ function disconnectFiles() {
   files.key = files.path = $('#fileCode').value = '';
   files.entries = [];
   $('#browser').hidden = true;
+  $('#siteForm').hidden = true;
+  $('#siteAccess').hidden = false;
   $('#unlockFiles').hidden = false;
   $('#fRows').innerHTML = $('#fCrumbs').innerHTML = '';
 }
@@ -1355,6 +1391,7 @@ async function fileRequest(action, path, name) {
 }
 async function loadFiles(path) {
   const d = await fileRequest('list',path);
+  $('#hostFolder').hidden = d.readOnly || !path;
   files.path = path;
   files.readOnly = d.readOnly;
   d.label = d.readOnly ? 'Selected folder' : 'HomePad Files';
@@ -1408,15 +1445,15 @@ $('#unlockFiles').onsubmit = event => {
     await loadFiles('');
   });
 };
-function uploadFile(file) {
+function uploadFile(file, path = join(files.path,file.name), status = '#fStatus') {
   return new Promise((resolve,reject) => {
     const x = new XMLHttpRequest();
-    x.open('PUT','/api/files/upload?path='+encodeURIComponent(join(files.path,file.name)));
+    x.open('PUT','/api/files/upload?path='+encodeURIComponent(path));
     x.setRequestHeader('X-HomePad-Key',files.key);
     let last = 0;
     x.upload.onprogress = e => {
       const now = performance.now();
-      if (now-last > 250) { last = now; $('#fStatus').textContent = file.name+' · '+bytes(e.loaded)+' of '+bytes(file.size); }
+      if (now-last > 250) { last = now; $(status).textContent = file.name+' · '+bytes(e.loaded)+' of '+bytes(file.size); }
     };
     x.onload = () => { try { checkFileStatus(x.status); resolve(); } catch (e) { reject(e); } };
     x.onerror = x.onabort = () => reject(Error('Upload interrupted. Check the iPad and retry.'));
@@ -1442,6 +1479,7 @@ $('#browser').onclick = event => {
   if (!target || files.busy) return;
   const {act,path,sort} = target.dataset;
   if (sort) { files.desc = files.sort === sort && !files.desc; files.sort = sort; return drawFiles(); }
+  if (act === 'host') { useFolder(files.path); location.hash = '#deploys'; return; }
   if (act === 'pickFiles') return $('#fPick').click();
   if (act === 'lock') return disconnectFiles();
   fileTask(async () => {
@@ -1465,5 +1503,111 @@ $('#browser').onclick = event => {
     await loadFiles(files.path);
   });
 };
+// ---- Deployments: static websites only ----
+let sites = [], siteBusy = false;
+const canDeploy = () => !!files.key && !files.readOnly && !$('#browser').hidden;
+function showSites() {
+  $('#siteAccess').hidden = canDeploy();
+  $('#siteForm').hidden = !canDeploy();
+  $('#depList').innerHTML = sites.map(site => {
+    const running = site.state === 'running';
+    const url = 'http://'+location.hostname+':'+site.port+'/';
+    const button = (action,label) => `<button class="btn sm" data-site="${esc(site.id)}" data-operation="${action}">${label}</button>`;
+    return `<article class="card pad stack">
+      <div class="row">${icon('globe')}<strong class="grow">${esc(site.id)}</strong><span>${esc(site.state)}</span></div>
+      <div>${running?`<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(url)}</a>`:'Port '+site.port}</div>
+      <div class="hint">${site.count} files · ${bytes(site.bytes)} · ${site.spa?'Single-page routing':'Static paths'}</div>
+      ${canDeploy()?`<div class="row">${running?button('stop','Stop'):button('start','Start')+button('edit','Redeploy')+button('remove','Remove')}</div>`:''}
+      <details><summary>Request log</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(site.logs.join('\n') || 'No events this session.')}</pre></details>
+    </article>`;
+  }).join('') || '<div class="hint">No websites deployed yet.</div>';
+}
+async function siteTask(work) {
+  if (siteBusy || files.busy) return;
+  siteBusy = files.busy = true;
+  $('#siteMessage').textContent = 'Working…';
+  $('#siteForm').inert = true;
+  try {
+    const message = await work();
+    const response = await fetch('/api/deploys',{cache:'no-store'});
+    if (!response.ok) throw Error('Could not load websites.');
+    sites = await response.json();
+    $('#siteMessage').textContent = message || '';
+  } catch (e) { $('#siteMessage').textContent = e.message; }
+  finally { siteBusy = files.busy = false; $('#siteForm').inert = false; showSites(); }
+}
+async function deployAction(action, params) {
+  const headers = {'X-HomePad-Key':files.key};
+  if (action === 'remove') headers['X-HomePad-Confirm'] = 'remove';
+  const query = Object.entries(params).map(([key,value])=>key+'='+encodeURIComponent(value)).join('&');
+  const response = await fetch('/api/deploys/'+action+'?'+query,{method:'POST',headers});
+  if (response.status === 403) disconnectFiles();
+  if (!response.ok) throw Error(({400:'Check the name, folder and port. Use 8000–9999 except the dashboard port.',
+    403:'Reconnect HomePad Files to manage websites.',404:'Check the folder and its top-level index.html.',
+    409:'Stop the site before replacing it. Check for a busy port, an upload in progress or the 12-site limit.',
+    413:'Site exceeds 256 MiB or 2,000 entries.',507:'Not enough free space.'})[response.status] || 'Website operation failed.');
+}
+function useFolder(path) {
+  $('#sitePath').value = path;
+  if (!$('#siteName').value) $('#siteName').value = path.split('/').pop().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+/,'').slice(0,40);
+}
+$('#reloadSites').onclick = () => siteTask(async()=>{});
+$('#siteForm').onsubmit = e => {
+  e.preventDefault();
+  const id = $('#siteName').value;
+  if (sites.some(s=>s.id===id && s.state!=='stopped')) {
+    $('#siteMessage').textContent = 'Stop '+id+' before replacing its deployed copy.';
+    return;
+  }
+  if (sites.some(s=>s.id===id) && !confirm('Replace the deployed copy of '+id+'? The source folder will stay unchanged.')) return;
+  siteTask(async()=>{
+    await deployAction('publish',{id,path:$('#sitePath').value,port:$('#sitePort').value,spa:$('#siteSPA').checked?'1':'0'});
+    $('#siteForm').reset();
+    return 'Deployed '+id+'. Select Start to serve it on Wi-Fi.';
+  });
+};
+$('#depList').onclick = e => {
+  const button = e.target.closest('[data-operation]');
+  if (!button || siteBusy) return;
+  const {site:id,operation} = button.dataset;
+  const site = sites.find(s=>s.id===id);
+  if (operation === 'edit') {
+    $('#siteName').value = id;
+    $('#sitePort').value = site.port;
+    $('#siteSPA').checked = site.spa;
+    $('#sitePath').focus();
+    return;
+  }
+  if (operation === 'start' && !confirm('Serve '+id+' without a password on LAN port '+site.port+'? It stays online after file sharing ends.')) return;
+  if (operation === 'remove' && !confirm('Remove the deployed copy of '+id+'? The source folder will stay unchanged.')) return;
+  siteTask(()=>deployAction(operation,{id}));
+};
+$('#pickSite').onclick = () => $('#siteFolder').click();
+$('#siteFolder').onchange = e => {
+  const items = [...e.target.files].filter(f=>!f.webkitRelativePath.split('/').some(p=>p.startsWith('.')));
+  e.target.value = '';
+  siteTask(async()=>{
+    if (!items.some(f=>f.webkitRelativePath.split('/').length===2 && f.name==='index.html')) throw Error('Choose a folder containing index.html.');
+    if (items.length > 2000 || items.reduce((n,f)=>n+f.size,0)>268435456) throw Error('Choose at most 2,000 files totaling 256 MiB or less.');
+    const folder = items[0].webkitRelativePath.split('/')[0];
+    const destination = folder+'-'+Date.now().toString(36);
+    const made = new Set();
+    for (const [i,file] of items.entries()) {
+      const parts = file.webkitRelativePath.split('/');
+      parts[0] = destination;
+      for (let depth=1;depth<parts.length;depth++) {
+        const dir = parts.slice(0,depth).join('/');
+        if (!made.has(dir)) { await fileRequest('mkdir',dir); made.add(dir); }
+      }
+      $('#siteMessage').textContent = 'Uploading '+(i+1)+' of '+items.length+' · '+file.name;
+      await uploadFile(file,parts.join('/'),'#siteMessage');
+    }
+    useFolder(folder);
+    $('#sitePath').value = destination;
+    if (!files.path) await loadFiles('');
+    return 'Uploaded to HomePad Files. Review the settings and select Deploy copy.';
+  });
+};
+navigate();
 refresh();
 </script></body></html>

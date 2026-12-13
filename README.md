@@ -1,6 +1,6 @@
 # HomePad
 
-Use an iPad as a foreground server for a private health dashboard and optional file share. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
+Use an iPad as a foreground server for a private health dashboard, optional file sharing and static websites. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
 
 **Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. WebDAV, shell access, application installation and background service are unavailable.
 
@@ -51,9 +51,21 @@ If unavailable, check Local Network permission, private IPv4, port conflicts and
 
 One upload at a time, 4 GiB per file, 256 MiB free-space reserve checked before upload, 5,000 entries per directory and 32 path components. No overwrite or resume. Hidden items, links and unsupported names are excluded. Selected folders must support local descriptor access. Cloud-only files and some providers may be unavailable. Disconnect external storage only after stopping sharing.
 
+## Host your first website
+
+1. Start HomePad and share **HomePad Files** in read/write mode. Connect in the dashboard’s **Files** tab with the temporary code.
+2. In **Websites**, click **Upload site folder** and select [examples/hello-ipad](examples/hello-ipad). Or open an existing NAS subfolder with an index.html and choose **Deploy folder**.
+3. Choose a lowercase site name and unused port from 8000 through 9999, excluding the dashboard port. Enable single-page routing only if a client-side router needs it. Click **Deploy copy**.
+4. Click **Start**, confirm LAN exposure and open the displayed URL. The example shows the iPad address and a sunrise illustration. Click Refresh in Websites for recent request logs.
+5. To update, stop that site, select Redeploy, supply the updated folder and deploy under the same name. Start it again. Other sites continue running. Remove deletes only the deployed copy. Each folder upload creates a new source folder in HomePad Files.
+
+**Anyone who can reach the site on the private network can read its published files.** Ending file sharing leaves running sites online. Use Stop all websites on the iPad or stop the dashboard to take them offline. Keep HomePad in the foreground. After a restart, saved sites are stopped.
+
+Publish the built output with index.html at the root. HTML, CSS, JS modules, JSON, common images, fonts, PDF, text, XML, web manifests, Wasm, MP3 and MP4 are supported. Unrecognized extensions, links and hidden entries are skipped. Maximum 12 sites, 256 MiB of assets and 2,000 entries per deployment. Allow room for both source and copy. No server-side scripts, package installation, HTTPS or public tunnels.
+
 ## Verification scope
 
-The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The developer confirmed a signed launch on an iPad. Chrome and the authenticated status API reached the physical iPad over Wi-Fi. File transfers have been checked on macOS loopback with a 16 MiB plus three byte round trip and a separate Chrome workflow. Physical file transfers, picker behavior, memory under multi-GB transfers and reconnect still require device testing.
+The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The developer confirmed a signed launch on an iPad. Chrome and the authenticated status API reached the physical iPad over Wi-Fi. File transfers have been checked on macOS loopback with a 16 MiB plus three byte round trip and a separate Chrome workflow. The user confirmed a 4.5 MB iPad upload. Physical downloads, picker behavior, memory under multi-GB transfers and reconnect still require device testing. Static sites were verified on loopback with two concurrent listeners and a Chrome folder deployment. Verify the site URL separately on iPad hardware.
 
 Optional real-browser test with Google Chrome installed
 

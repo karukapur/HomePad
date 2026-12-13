@@ -74,6 +74,12 @@ struct ControlPanel: View {
                     Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)
                 }
                 if service.active != nil {
+                    Section("Websites") {
+                        LabeledContent("Running sites", value: String(service.runningSites))
+                        Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to your local network without a password, even after file sharing ends.")
+                        Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
+                            .disabled(service.runningSites == 0)
+                    }
                     Section("Personal NAS") {
                         if let code = service.fileCode {
                             Text(shareLabel)
