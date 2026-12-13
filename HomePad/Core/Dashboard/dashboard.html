@@ -1265,6 +1265,20 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <section data-view="private" hidden>
   <div class="page-head"><div><h1>Private services</h1><div class="sub" id="privateStatus">Checking transport…</div></div></div>
   <div class="card pad">
+    <h2>Local AI · Core ML</h2>
+    <p id="mlStatus">Off · Load a model on iPad.</p>
+    <div id="mlTools" hidden>
+      <div class="catalogueTools">
+        <input type="password" autocomplete="off" id="mlCode" aria-label="Model code" placeholder="Model code from iPad">
+        <input id="mlInputs" aria-label="Numeric inputs as JSON" value='{"x":7}' maxlength="8192">
+        <button class="btn ghost" id="mlInfo">Model details</button>
+        <button class="btn" id="mlRun">Predict</button>
+        <button class="btn ghost" id="mlClear">Clear</button>
+      </div>
+      <pre id="mlResult" role="status" style="overflow:auto"></pre>
+    </div>
+  </div>
+  <div class="card pad">
     <h2>Live camera</h2>
     <p id="camStatus">Off · Start capture on iPad.</p>
     <div id="camTools" hidden>
@@ -1445,7 +1459,7 @@ function navigate() {
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
-  if (tab !== 'private') {closeCamera();clearDatabase()}
+  if (tab !== 'private') {closeCamera();clearDatabase();clearModel()}
   if (tab !== 'files') closePlayer();
   if (tab === 'deploys') $('#reloadSites').click();
 }
@@ -1468,6 +1482,7 @@ function catalogueEntries(state) {
     ['Tailscale','External integration','Connect in the official app, then select HTTPS and VPN address only on iPad. Verify access from your approved peer.'],
     ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
     ['Local language models','Experimental','Under evaluation. No model or inference engine is installed.'],
+    ['Core ML','Native','Run scalar predictions on this device over HTTPS.',state.secure?'private':null,state.secure?state.predict?'Ready':'Off':'HTTPS required','modules'],
     ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
     ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
     ['Multi-device management','Unsupported','Manage each iPad separately. Cluster pairing is unavailable.'],
@@ -1534,7 +1549,25 @@ $('#camStart').onclick=async () => {
     await new Promise(resolve=>setTimeout(resolve,200));
   }
 };
+function clearModel(){
+  $('#mlCode').value='';
+  $('#mlInputs').value='{"x":7}';
+  $('#mlResult').textContent='';
+}
+async function predict(info){
+  const code=$('#mlCode').value;
+  try {
+    const result=await privateRequest('predict',code,info?{}:{inputs:JSON.parse($('#mlInputs').value)});
+    if(code===$('#mlCode').value) $('#mlResult').textContent=JSON.stringify(result,null,2);
+  } catch(error) { $('#mlResult').textContent=error.message }
+}
+$('#mlRun').onclick=()=>predict(false);
+$('#mlInfo').onclick=()=>predict(true);
+$('#mlClear').onclick=clearModel;
 function privateState(state) {
+  $('#mlTools').hidden=!state?.predict;
+  $('#mlStatus').textContent=state?.predict?'Ready · Inspect model details for input names.':'Off · Load a model on iPad.';
+  if(!state?.predict) clearModel();
   $('#camStatus').textContent = state?.camera ? 'Capture active · Stop capture on iPad.' : 'Off · Start capture on iPad.';
   $('#camTools').hidden=!state?.camera;
   if(!state?.camera) closeCamera();

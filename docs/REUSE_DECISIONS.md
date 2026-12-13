@@ -115,3 +115,7 @@ Candidate inventory follows. Existing pinned dependencies and SDKs are listed se
     mcxiaoke/SwiftBonjour unresolved
     swift-server/swift-service-lifecycle 41bfb86163f6f159a1865ec14b34c66016713fdb Apache-2.0 2026-11-25T04:43:30Z
     shogo4405/HaishinKit.swift f09220b7b37491adffe8c9d570be711eaf90df70 BSD-3-Clause 2026-12-13T09:11:36Z
+
+Citadel follow-up at ae8562f. Package.swift declares iOS 17 and the Wellz26 NIOSSH fork, BigInt, Crypto extras and CCitadelBcrypt. Sources/Citadel/SFTP/Server/SFTPServer.swift has real filesystem delegates. Sources/Citadel/Server.swift host installs child handlers internally and close closes the listener channel. Need explicit accepted-channel tracking for immediate revocation. Avoid raising the app target. Evaluate extracting only the SFTP subsystem over audited NIOSSH, or isolating an optional iOS 17 product. MIT top-level license alone is insufficient for import.
+
+Core ML demo uses Apple's host Create ML and a bundled original linear model. Under one day vs multiple days obtaining and verifying external model rights. No external tokenizer or conversion dependency for numeric input. Predictor tests cover accuracy and cancellation. This does not establish generation performance.

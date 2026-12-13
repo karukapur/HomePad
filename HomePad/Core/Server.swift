@@ -88,14 +88,41 @@ public struct Listener: Equatable {
     }
 
     public enum Feature: String, CaseIterable {
-        case database, camera
+        case database, camera, predict
         var label: String {
             switch self {
+            case .predict: return "Core ML"
             case .camera: return "Camera"
             case .database: return "SQLite"
             }
         }
     }
+    private var inference: Inference?
+    private var loading: Task<Inference, Error>?
+    private var prediction: Task<Data, Error>?
+    @Published public private(set) var modelLoading = false
+    @Published public private(set) var modelSummary = ""
+
+    public func loadModel(url: URL? = nil, cpuOnly: Bool) async {
+        guard active?.secure == true, !modelLoading, inference == nil, prediction == nil else { return }
+        guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
+            record("Model load deferred due to heat")
+            return
+        }
+        modelLoading = true
+        let ticket = generation
+        let task = Task.detached(priority: .userInitiated) { try Inference.load(url: url, cpuOnly: cpuOnly) }
+        loading = task
+        defer { modelLoading = false; loading = nil }
+        do {
+            let engine = try await task.value
+            guard !task.isCancelled, generation == ticket, active?.secure == true else { return }
+            inference = engine
+            modelSummary = engine.info.name + " · " + engine.info.compute + " · SHA-256 " + engine.info.sha256
+            grant(.predict)
+        } catch { record("Model failed to load. Check format, size and scalar inputs.") }
+    }
+
     private var frame: CameraFrame?
     @Published public private(set) var cameraStarting = false
     #if os(iOS)
@@ -162,6 +189,12 @@ public struct Listener: Equatable {
 
     public func disable(_ feature: Feature) {
         expirations.removeValue(forKey: feature)?.cancel()
+        if feature == .predict {
+            loading?.cancel()
+            prediction?.cancel()
+            inference = nil
+            modelSummary = ""
+        }
         if feature == .camera {
             #if os(iOS)
             cameraID = UUID()
@@ -186,7 +219,7 @@ public struct Listener: Equatable {
               let supplied = request.headers[HTTPHeader("X-HomePad-Code")], supplied.utf8.count == 16,
               SHA256.hash(data: Data(supplied.utf8)) == SHA256.hash(data: Data(code.utf8)) else { return reject(.forbidden) }
         guard request.query.isEmpty, request.headers[.transferEncoding] == nil,
-              let length = Int(request.headers[.contentLength] ?? ""), (1...720000).contains(length) else { return reject(.badRequest) }
+              let length = Int(request.headers[.contentLength] ?? ""), (1...(feature == .database ? 720000 : 16384)).contains(length) else { return reject(.badRequest) }
         guard busyFeatures.insert(feature).inserted else { return reject(.conflict) }
         defer { busyFeatures.remove(feature) }
         guard let body = try? await request.bodyData, body.count == length,
@@ -194,6 +227,13 @@ public struct Listener: Equatable {
         do {
             let data: Data
             switch feature {
+            case .predict:
+                guard let inference, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+                    else { return reject(.serviceUnavailable) }
+                let task = Task { try await inference.run(body) }
+                prediction = task
+                defer { prediction = nil }
+                data = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
             case .camera:
                 guard let frame, ProcessInfo.processInfo.systemUptime - frame.captured < 3 else { return reject(.serviceUnavailable) }
                 data = try JSONEncoder().encode(frame)
@@ -428,7 +468,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

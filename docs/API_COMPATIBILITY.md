@@ -65,3 +65,5 @@ The local grant selects exactly one name and read-only or read/write access for 
 * `{"action":"backup"}` returns archive as Base64. POST that object with an additional action of restore to replace the same named database under the same device key. Keep a separate recovery plan for loss of that key. Backups are encrypted and device-bound.
 
 POST /api/v1/camera with the same HTTPS policy, camera code and `{}` returns jpeg (Base64), captured (monotonic uptime seconds) and optionally faces. The browser polls sequentially, at most five requests per second. No microphone, recordings, notifications or WebRTC. Disconnect stops viewing. Stop camera on iPad ends capture for all clients.
+
+POST /api/v1/predict over HTTPS with the model code. Send `{}` for metadata, compute preference and SHA-256, or `{"inputs":{"x":7}}` for the demo prediction. Outputs include predictionMs. Only Double scalar features, one loaded model and one concurrent request, 16 KiB request limit. Unloading prevents delivery of pending results. A synchronous prediction or compilation may finish internally before memory is freed.
