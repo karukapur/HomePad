@@ -13,3 +13,16 @@ The external LinuxRunner CLI executed a static write/exit program. That workload
 Physical iPad13,4 correctness trial with temporary test keys and private directory. A 512 KiB random file matched after Wi-Fi SFTP upload, rename, download and scp download. Neither throughput nor energy was measured. Core ML on this device returned 15.0250576 on the bundled fixture. CPU-only was requested. This is not a measurement of compute-unit utilization.
 
 Optional llama.cpp, one-layer random fixture, context 512, prompt hello, greedy eight tokens, single trials in seconds measured from tokenization through final decode, excluding model load. Mac M2 CPU requested 0.00185 and Metal requested 0.00887. iPad13,4 CPU requested 0.00311 and Metal requested 0.16219. Compilation, caching and setup dominate tiny inputs. No model quality, sustained throughput or GPU placement conclusions. The signed normal app was reinstalled without Test.gguf.
+
+### Physical pretrained model trial
+
+iPad13,4 development build, optimized static llama library, SmolLM2-135M-Instruct Q4_K_M, 512 context, two CPU threads, greedy, six 64-token decodes. Values in run order. Prompt in DeviceProfile.swift. Columns show requested setting, load seconds, time to first token ms, total decode seconds including context setup and tokenization, tokens/s and highest observed process physical footprint in bytes sampled every 20 ms.
+
+|Setting|Load|First|Elapsed|Rate|Peak sampled|
+|---|---|---|---|---|---|
+|CPU|0.188|54.47 / 52.59 / 51.95|0.364 / 0.354 / 0.353|175.67 / 180.69 / 181.10|207522816|
+|Metal|0.136|346.04 / 30.55 / 48.82|0.720 / 0.389 / 0.393|88.83 / 164.43 / 162.87|210062464|
+
+Nominal thermal state at every trial boundary. CPU ran first. Process footprint before loading was 30853440 and 90540672 bytes respectively. Sampling misses short peaks, mapped pages and some driver memory. No sustained thermal or speedup conclusion. Instruments attachment was attempted during this run. Use a separate trace for placement evidence.
+
+To reproduce, build with DEBUG as in IMPLEMENTATION_STATUS. Copy the verified file using devicectl device copy to with appDataContainer, the installed bundle ID and destination tmp/HomePad-2e8040ce-profile.gguf. Launch with --check-native-services --profile-smol --wait-for-trace and attach Metal System Trace to the new PID within 15 seconds. Keep console output and traces private.

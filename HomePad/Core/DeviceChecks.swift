@@ -31,6 +31,7 @@ public enum DeviceChecks {
         let frame = try CameraFrame.encode(input, detect: true, context: CIContext())
         guard frame.faces == 0, CIImage(data: frame.jpeg)?.extent == input.extent else { throw URLError(.cannotDecodeContentData) }
         #if canImport(llama)
+        if CommandLine.arguments.contains("--profile-smol") { try await profile() }
         if let url = Bundle.module.url(forResource: "Test", withExtension: "gguf", subdirectory: "Models") {
             let digest = SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
             let input = try CompletionInput.parse(Data(#"{"model":"local-gguf","prompt":"hello","max_tokens":8}"#.utf8))

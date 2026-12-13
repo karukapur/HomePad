@@ -129,3 +129,15 @@ SFTP follow-up. Reviewed orlandos-nl/Citadel ae8562f895de06ccb86fdb1cbb65fd99c89
 ## Optional GGUF build
 
 Rechecked HomeDroid Ai.kt and AiCore.kt model catalogue, checksum and local llama HTTP routing. The Android binary launcher and LinuxRunner guest add process and network complexity. Use the CPU and Metal libraries directly. At ggml-org/llama.cpp 4a32c88fe947583bd873da67a441138944e690a8, LICENSE and licenses/LICENSE-jsonhpp are MIT. src/CMakeLists.txt builds llama against ggml and threads. Limit CMake targets to llama with Apple Accelerate, embedded upstream Metal and CPU, no optional downloaded backends, no RPC, no server, no tools. Compare official build-xcframework.sh (16.4 minimum, extra mtmd and platforms) with a static XCFramework build via CMake and xcodebuild at iOS 16.0. Estimate 4–8 days vs months. No model weights imported into the app. MLX and LocalLLMClient require a separate iOS 17 configuration. Validate both Apple platforms, model limits and cancellation. Treat untrusted GGUF as unsafe native parser input.
+
+### 4a8192d follow-up
+
+Revisited pinned HomeDroid AiCore, CameraService, Cluster, AuthSecurity, Tailscale, SupervisorCore and release.yml first. Reuse the existing HomePad port of dashboard and desired-state reconciliation. Android foreground services, CLI and Gradle packaging cannot operate on iPad. Rechecked LinuxRunner main.c, Fastfile and previous kernel audit. The CLI still exits the host and fastlane adds Ruby and signing dependencies.
+
+|Work|Candidate, license and integration vs new effort in days|Decision|
+|---|---|---|
+|Inference evidence|Existing MIT llama.cpp and Apple Instruments, 1–2 vs weeks for custom profiling. Apache-2.0 HuggingFaceTB SmolLM2-135M-Instruct 12fd25f77366fa6b3b4b768ec3050bf629380bac and bartowski conversion 09816acd5d99df7be770d85ea30822623dab342c vs earlier random fixture|Use a pinned 105454432-byte Q4_K_M locally for testing only. No redistribution. Public Mach task footprint and thermal state, require trace evidence for GPU claims.|
+|Recovery, trust and cluster|Existing Foundation URLSession, Network and XCTest 2–5 vs Apple Swift Distributed Actors Apache-2.0 multi-node runtime 10–20 vs custom transport months|Exercise real TLS listeners and scoped grants. Prefer bounded request scheduling over adding cluster transport and persistent consensus state.|
+|Packaging|GitHub actions/checkout and upload-artifact MIT, Xcode, ditto 1–2 vs fastlane MIT 3–5 or custom signer weeks|Use upstream maintained actions pinned by Git hash, manual local build and standard Payload structure. No signing service, publishing or repository secret needed.|
+|Linux|LinuxRunner interpreter and iSH GPL family review in UPSTREAM_AUDIT, 20–60 vs years. WebAssembly alternative needs a separate guest and sandbox audit|Exercise a bounded fixed binary first. Never import host exit, network or signal handlers.|
+|MLX|Prior GitHub review of MLX Swift and MLX LM MIT, 5–15 vs months|Separate opt-in 17+ build only. Check toolchain, Metal resources and transitive dependencies before linking.|
