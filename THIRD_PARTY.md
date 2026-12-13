@@ -25,3 +25,7 @@ The SFTP adapter includes selected [Citadel sources](https://github.com/orlandos
 ### Optional MLX
 
 [MLX Swift](https://github.com/ml-explore/mlx-swift/tree/5062160f61fc7e5d9e0612ad507f3b412085200b), MLX and mlx-c MIT. Includes upstream vendored fmt and nlohmann JSON MIT, PocketFFT BSD-3-Clause and metal-cpp Apache-2.0. Swift Numerics Apache-2.0 with runtime library exception. These permissive terms are compatible with GPLv3. See [notices](HomePad/Core/Dashboard/MLX-LICENSE.txt). Unmodified dependencies, HomePad adapter and original two-layer demo. No MLX LM dependencies.
+
+### Optional LinuxRunner diagnostic
+
+[LinuxRunner f97a5264a55344002222c26d5fa8732aac3c6f6c](https://github.com/mxhm11cr/LinuxRunner/tree/f97a5264a55344002222c26d5fa8732aac3c6f6c) derives from iSH through ios-linuxkit. GPLv3 with the upstream iOS distribution clarification. Compatible with HomePad GPLv3. See [upstream terms and credits](HomePad/Core/Dashboard/LinuxRunner-LICENSE.txt) and the project GPL text. The local build includes only the iSH, fakefs and interpreter Meson libraries, with signal initialization removed and guest syscall dispatch restricted. The bridge and fixed test ELF source are HomePad additions. No root image or upstream app, graphics, terminal or package bundle is distributed. Preserve complete corresponding source, local patches and relevant notices before any distribution of a linked binary.

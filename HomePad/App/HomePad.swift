@@ -142,6 +142,15 @@ struct ControlPanel: View {
                 }
                 if service.active != nil {
                     if service.active?.secure == true {
+                        if !service.guestState.isEmpty {
+                            Section("LinuxRunner · interpreter diagnostic") {
+                                Text(service.guestState)
+                                if service.guestState == "Idle" {
+                                    Button("Run fixed Linux guest once") { Task { await service.runGuestCheck() } }
+                                    Text("Checks Linux uname and PID 1. No shell or network. Relaunch HomePad to repeat.")
+                                }
+                            }
+                        }
                         ModelControls(service: service)
                         WorkerControls(service: service)
                         SSHControls(service: service)

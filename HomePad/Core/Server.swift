@@ -73,6 +73,17 @@ public struct Listener: Equatable {
         }
         return permitted
     }
+    @Published public private(set) var guestState = LinuxGuest.available ? "Idle" : ""
+    public func runGuestCheck() async {
+        #if canImport(HomePadLinux) && os(iOS) && !targetEnvironment(simulator)
+        guard active?.secure == true, guestState == "Idle",
+              ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
+        guestState = "Running"
+        guestState = await LinuxGuest.run()
+        record("Linux diagnostic · " + guestState)
+        #endif
+    }
+
     public func pressure() {
         for feature in Feature.allCases { disable(feature) }
         scripts.stop()
@@ -727,6 +738,10 @@ public struct Listener: Equatable {
         }
         var services = [["name": name, "state": "running", "id": id, "endpoint": active.url,
                          "backend": "FlyingFox", "security": active.secure ? "TLS · exact peer" : "Development HTTP"]] + sites.services()
+        if !guestState.isEmpty && active.secure {
+            services.append(["id": "linux", "name": "Linux diagnostic", "state": guestState,
+                             "backend": "LinuxRunner interpreter", "security": "Fixed guest · local start only"])
+        }
         if let sshPort {
             services.append(["id": "ssh", "name": "Restricted SSH", "state": "listening", "backend": "SwiftNIO SSH",
                 "endpoint": active.ip + ":" + String(sshPort), "security": "Ed25519"])
@@ -751,7 +766,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "gguf": Self.ggufAvailable, "generate": codes[.generate] != nil, "generationMetrics": generationMetrics, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "guest": active.secure ? guestState : "", "gguf": Self.ggufAvailable, "generate": codes[.generate] != nil, "generationMetrics": generationMetrics, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

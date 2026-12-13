@@ -156,3 +156,15 @@ On an Apple silicon Mac with the full Xcode toolchain selected, run `bash script
 With Xcode and its Metal toolchain installed, run `bash scripts/prepare-mlx.sh`. Open the printed disposable project, select your development team and sign for iPadOS 17 or later. This variant is separate from the iOS 16 base and the local GGUF build. Start HTTPS, select Load MLX dense demo and predict with `{"x":-7}` in Private services. Expect y = -13. The CPU toggle controls the MLX device preference. The worker API accepts the same inputs.
 
 To import a trusted dense network, use the JSON layout in HomePad/Core/Models/Linear.hpmlx. The file contains ordered input and output names and 1–8 layers. Each layer stores flat float32 weights in input-major order and one bias per output. Hidden layers use ReLU and the final layer is linear. Maximum 1 MiB, 64 named inputs and outputs, 256 units per layer. This adapter covers dense inference only. Language model generation uses the separate llama.cpp variant.
+
+### Optional LinuxRunner diagnostic
+
+On Apple silicon install Meson and Ninja, then run these from the project root with an unused checkout path.
+
+```sh
+git clone https://github.com/mxhm11cr/LinuxRunner.git .build/LinuxRunner
+git -C .build/LinuxRunner checkout --detach f97a5264a55344002222c26d5fa8732aac3c6f6c
+bash scripts/build-linux.sh .build/LinuxRunner
+```
+
+Reopen Xcode and build for a physical iPad. Start HTTPS and choose **Run fixed Linux guest once**. A passing result requires the embedded ARM64 ELF to check its guest PID and Linux uname and return status 42. The dashboard displays the result. Relaunch for a new boot. This build cannot accept guest binaries, run a shell or host guest services. Move LocalEngines/HomePadLinux.xcframework outside LocalEngines and re-resolve packages for a simulator build.

@@ -30,6 +30,10 @@ public enum DeviceChecks {
         let input = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 320, height: 240))
         let frame = try CameraFrame.encode(input, detect: true, context: CIContext())
         guard frame.faces == 0, CIImage(data: frame.jpeg)?.extent == input.extent else { throw URLError(.cannotDecodeContentData) }
+        #if canImport(HomePadLinux) && os(iOS) && !targetEnvironment(simulator)
+        print("HomePad Linux", await LinuxGuest.run())
+        print("HomePad Linux", await LinuxGuest.run())
+        #endif
         #if canImport(MLX)
         guard let demo = Bundle.module.url(forResource: "Linear", withExtension: "hpmlx", subdirectory: "Models") else { throw Inference.Failure.unavailable }
         for cpu in [true, false] {

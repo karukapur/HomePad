@@ -1518,7 +1518,7 @@ function catalogueEntries(state) {
     ['Scheduled runs','Native','Repeat a command or script while HomePad stays open.', 'scripts',
       state.interval?'Every '+state.interval+' min':state.scripts==='Off'?'Off':'No schedule','terminal'],
     ['Tailscale','External integration','Connect in the official app, then select HTTPS and VPN address only on iPad. Verify access from your approved peer.'],
-    ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
+    state.guest?['Linux diagnostic','Emulated','Fixed interpreter guest. Run locally on iPad.',null,state.guest,'modules']:['Linux','Emulated','Optional interpreter diagnostic absent or HTTPS required.'],
     state.gguf?['Local language models','Native','Generate text locally with llama.cpp.',state.secure?'private':null,state.secure?state.generate?'Ready':'Off':'HTTPS required','modules']:['Local language models','Experimental','Optional llama.cpp engine absent from this build.'],
     ['Scalar models','Native','Run scalar predictions on this device over HTTPS.',state.secure?'private':null,state.secure?state.predict?'Ready':'Off':'HTTPS required','modules'],
     ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
