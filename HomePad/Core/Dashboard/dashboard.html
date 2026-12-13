@@ -1276,6 +1276,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <input id="nodeInput" aria-label="Worker inputs as JSON" value='{"x":7}' maxlength="8192">
         <button class="btn ghost" id="nodeInfo">Check device and model</button>
         <button class="btn" id="nodeRun">Run on worker</button>
+        <button class="btn ghost" id="nodeRevoke">Remove worker</button>
       </div>
       <pre id="nodeResult" style="overflow:auto" role="status"></pre>
     </div>
@@ -1290,6 +1291,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <button class="btn ghost" id="mlInfo">Model details</button>
         <button class="btn" id="mlRun">Predict</button>
         <button class="btn ghost" id="mlClear">Clear</button>
+        <button class="btn ghost" id="mlRevoke">Unload model</button>
       </div>
       <pre id="mlResult" role="status" style="overflow:auto"></pre>
     </div>
@@ -1302,6 +1304,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <input type="password" autocomplete="off" id="camCode" placeholder="Camera code from iPad" aria-label="Camera code">
         <button class="btn" id="camStart">View live</button>
         <button class="btn ghost" id="camStop">Disconnect</button>
+        <button class="btn ghost" id="camRevoke">Stop camera</button>
       </div>
       <img id="camImage" alt="Live view from iPad" hidden style="max-width:100%;max-height:55vh">
       <p id="camFaces"></p>
@@ -1325,6 +1328,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <input type="file" id="dbImport" aria-label="Encrypted backup" hidden>
         <button class="btn" id="dbRun">Run</button>
         <button class="btn ghost" id="dbClear">Clear</button>
+        <button class="btn ghost" id="dbRevoke">Stop access</button>
       </div>
       <pre id="dbResult" role="status" style="overflow:auto;max-height:24rem"></pre>
     </div>
@@ -1489,7 +1493,7 @@ function catalogueEntries(state) {
   return [
     ['Personal NAS','Native','Browse, upload and download files. Choose the shared folder on iPad.', 'files',files,'folder'],
     ['Media playback','Native','Play audio and video from the shared folder using your browser controls.', 'files',files,'play'],
-    ['Static websites','Native','Deploy a copy from writable HomePad Files. View and manage site listeners.', 'deploys',
+    ['Static websites','Native','Deploy a copy from writable HomePad Files on a LAN listener.', state.tunnel?null:'deploys',
       state.sites+' running · '+(files==='Read and write'?'Deployment enabled':'Share HomePad Files to deploy'),'deploy'],
     ['MicroPython','Embedded runtime','Run Python with a fresh snapshot of iPad readings.', 'scripts',state.scripts,'terminal'],
     ['Device commands','Native','Check storage, system information and server uptime.', 'scripts',state.scripts,'terminal'],
@@ -1535,6 +1539,16 @@ async function privateRequest(feature, code, body) {
     headers:{'Content-Type':'application/json','X-HomePad-Code':code},body:JSON.stringify(body)});
   if (!response.ok) throw Error(({403:'Check code and permissions.',409:'Busy. Try again.',413:'Storage limit reached.',423:'Enable on iPad.',502:'Worker unavailable. Check connection, grant and input.'})[response.status] || 'Check the operation, name and input.');
   return response.json();
+}
+for (const [key,feature,clear] of [['db','database',clearDatabase],['ml','predict',clearModel],['node','node',clearNode],['cam','camera',closeCamera]]) {
+  $('#'+key+'Revoke').onclick=async () => {
+    if(!confirm('End this grant for all viewers? Re-enabling requires local approval.')) return;
+    try {
+      await privateRequest(feature+'/stop',$('#'+key+'Code').value,{});
+      clear();
+      $('#'+key+'Tools').hidden=true;
+    } catch(error){ $('#privateStatus').textContent=error.message }
+  };
 }
 function clearDatabase() {
   for(const id of ['dbCode','dbKey','dbValue','dbImport']) $('#'+id).value='';
@@ -1606,7 +1620,7 @@ function privateState(state) {
   $('#camStatus').textContent = state?.camera ? 'Capture active · Stop capture on iPad.' : 'Off · Start capture on iPad.';
   $('#camTools').hidden=!state?.camera;
   if(!state?.camera) closeCamera();
-  $('#privateStatus').textContent = !state ? 'Disconnected' : state.secure ? 'HTTPS · Approve each service on iPad.' : 'Start HTTPS on iPad to enable these services.';
+  $('#privateStatus').textContent = !state ? 'Disconnected' : state.secure ? (state.tunnel?'VPN candidate · ':'LAN · ')+'HTTPS · Approve each service on iPad.' : 'Start HTTPS on iPad to enable these services.';
   const access = state?.database || 'Off';
   $('#dbStatus').textContent = access === 'Off' ? 'Off · Choose a database on iPad.' : access+' · Browse up to 50 records at a time.';
   $('#dbTools').hidden = access === 'Off';
@@ -1652,6 +1666,7 @@ function renderOverview(d) {
     ['Battery',s.battery == null ? 'Unavailable' : s.battery+'%'+(s.charging?' · Plugged in':'')],
     ['Free storage',s.storageFreeMb == null ? 'Unavailable' : bytes(s.storageFreeMb*1048576)],
     ['Thermal state',s.thermal],['CPU cores',s.metrics.cores],['Port',location.port]];
+  if(s.metrics.physicalMemoryMiB) stats.push(['Physical RAM',s.metrics.physicalMemoryMiB+' MiB']);
   $('#stats').innerHTML = stats.map(([k,v]) => `<div class="card stat"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('');
   $('#service').textContent = d.services.map(x=>x.name+' · '+x.state).join(', ');
   if (location.hash === '#deploys' && !siteBusy && d.services.some(x=>x.id?.startsWith('site-') &&
@@ -1865,9 +1880,10 @@ $('#browser').onclick = event => {
 };
 // ---- Deployments: static websites only ----
 let sites = [], siteBusy = false;
-const canDeploy = () => !!files.key && !files.readOnly && !$('#browser').hidden;
+const canDeploy = () => !catalogueState?.tunnel && !!files.key && !files.readOnly && !$('#browser').hidden;
 function showSites() {
   $('#siteAccess').hidden = canDeploy();
+  if(catalogueState?.tunnel) $('#siteAccess').textContent='Website publishing requires a private Wi-Fi listener.';
   $('#siteForm').hidden = !canDeploy();
   $('#depList').innerHTML = sites.map(site => {
     const running = site.state === 'running';

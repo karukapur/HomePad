@@ -61,13 +61,22 @@ public struct Listener: Equatable {
     @Published public private(set) var logs = [String]()
     private var gateway: SecureGateway?
     private var budget = LoginBudget()
+    private var lastAuthEvent = -60.0
     private func permit(_ peer: String, valid: Bool) -> Bool {
-        budget.check(peer: peer, valid: valid, now: ProcessInfo.processInfo.systemUptime)
+        let now = ProcessInfo.processInfo.systemUptime
+        let permitted = budget.check(peer: peer, valid: valid, now: now)
+        if (!valid || !permitted) && now - lastAuthEvent >= 10 {
+            record(permitted ? "Authentication failed" : "Login rate limited")
+            lastAuthEvent = now
+        }
+        return permitted
     }
     public func pressure() {
         for feature in Feature.allCases { disable(feature) }
         scripts.stop()
-        record("Memory pressure · stopped script work")
+        let id = sshID
+        Task { if sshID == id { await stopSSH() } }
+        record("Memory pressure · stopped jobs and private services")
     }
     private var started = 0.0
     private var server: HTTPServer?
@@ -310,19 +319,28 @@ public struct Listener: Equatable {
         func reject(_ status: HTTPStatusCode) -> HTTPResponse {
             HTTPResponse(statusCode: status, headers: [.connection: "close", .cacheControl: "no-store"] as HTTPHeaders)
         }
+        let operation = request.path.dropFirst("/api/v1/".count)
+        let stopping = operation.hasSuffix("/stop")
+        let name = stopping ? operation.dropLast(5) : operation
         guard ticket == generation, let active, active.secure,
-              let feature = Feature(rawValue: String(request.path.dropFirst("/api/v1/".count))),
+              let feature = Feature(rawValue: String(name)),
               let code = codes[feature] else { return reject(.locked) }
         guard request.method == .POST, request.headers[HTTPHeader("Origin")] == active.url,
               let authorization = request.headers[.authorization] else { return reject(.forbidden) }
         if feature == .worker {
-            guard authenticateWorker(authorization, ticket: ticket) else { return reject(.forbidden) }
+            guard !stopping, authenticateWorker(authorization, ticket: ticket) else { return reject(.forbidden) }
         } else {
             guard let supplied = request.headers[HTTPHeader("X-HomePad-Code")], supplied.utf8.count == 16,
                   SHA256.hash(data: Data(supplied.utf8)) == SHA256.hash(data: Data(code.utf8)) else { return reject(.forbidden) }
         }
         guard request.query.isEmpty, request.headers[.transferEncoding] == nil,
               let length = Int(request.headers[.contentLength] ?? ""), (1...(feature == .database ? 720000 : 16384)).contains(length) else { return reject(.badRequest) }
+        if stopping {
+            guard length == 2, let payload = try? await request.bodyData, payload == Data("{}".utf8),
+                  ticket == generation, codes[feature] == code else { return reject(.badRequest) }
+            disable(feature)
+            return HTTPResponse(statusCode: .ok, headers: [.contentType: "application/json", .cacheControl: "no-store"] as HTTPHeaders, body: payload)
+        }
         guard busyFeatures.insert(feature).inserted else { return reject(.conflict) }
         defer { busyFeatures.remove(feature) }
         guard let body = try? await request.bodyData, body.count == length,
@@ -574,13 +592,15 @@ public struct Listener: Equatable {
             headers[.contentType] = "text/html; charset=utf-8"
             return HTTPResponse(statusCode: .ok, headers: headers, body: html)
         }
-        var services = [["name": name, "state": "running", "id": id]] + sites.services()
+        var services = [["name": name, "state": "running", "id": id, "endpoint": active.url,
+                         "backend": "FlyingFox", "security": active.secure ? "TLS · exact peer" : "Development HTTP"]] + sites.services()
         if let sshPort {
             services.append(["id": "ssh", "name": "Restricted SSH", "state": "listening", "backend": "SwiftNIO SSH",
                 "endpoint": active.ip + ":" + String(sshPort), "security": "Ed25519"])
         }
         for feature in Feature.allCases where codes[feature] != nil {
-            services.append(["name": feature.label, "state": "ready", "id": feature.rawValue,
+            let state = feature == .node ? "selected" : busyFeatures.contains(feature) ? "busy" : "ready"
+            services.append(["name": feature.label, "state": state, "id": feature.rawValue,
                 "backend": feature == .node ? "remote" : "native", "endpoint": "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
         }
         if scripts.code != nil {
@@ -593,11 +613,12 @@ public struct Listener: Equatable {
             status["running"] = true
             status["uptime"] = uptime
             status["ips"] = [active.ip]
-            status["metrics"] = ["cores": ProcessInfo.processInfo.processorCount]
+            status["metrics"] = ["cores": ProcessInfo.processInfo.processorCount,
+                                 "physicalMemoryMiB": Int(ProcessInfo.processInfo.physicalMemory / 1048576)]
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "tunnel": Listener.isSharedAddress(active.ip), "ssh": sshPort ?? 0, "sftp": sftpMode, "node": nodeAddress, "predict": codes[.predict] != nil, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

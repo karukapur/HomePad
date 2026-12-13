@@ -4,9 +4,11 @@ Use an iPad as a foreground server for a private health dashboard, optional file
 
 **Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. WebDAV, shell access, application installation and background service are unavailable.
 
+For restricted SSH/SFTP, encrypted SQLite records, Core ML, camera viewing and manual worker connections, use [Private services](#private-services). Check [current evidence](docs/COMPATIBILITY_MATRIX.md) before deployment.
+
 ## Build
 
-Use a Mac with full Xcode, Swift 6.2 or later and iOS platform support. Tested with Xcode 27.2 and Swift 6.4.2. Minimum iPadOS 16 for SwiftUI NavigationStack. SwiftPM fetches the pinned dependency on first build. No bootstrap needed.
+Use a Mac with full Xcode, Swift 6.2 or later and iOS platform support. Tested with Xcode 27.2 and Swift 6.4.2. Minimum iPadOS 16 for SwiftUI NavigationStack. SwiftPM fetches the pinned dependencies on first build. No bootstrap needed.
 
 From the checkout root run
 
@@ -90,7 +92,7 @@ Each MicroPython run starts fresh. Use print for output. Keep source and standar
 
 Before starting the server, expand **Dashboard access** on iPad. Optionally enter the Mac’s private Wi-Fi IPv4 address. Only requests from that address can then reach dashboard routes, including Files and Scripts. The login remains required. Clear the field while stopped if the address changes. This setting leaves separately published websites accessible on the LAN.
 
-Use isolated local Wi-Fi only. HomePad does not offer remote HTTPS, Tailscale connectivity, SSH, SFTP or Homedroid Desktop pairing. Never forward these HTTP ports. See the [connectivity review](docs/REUSE_DECISIONS.md).
+Use development HTTP only on isolated local Wi-Fi. HTTPS has separate credentials and requires an approved peer. Homedroid Desktop pairing remains unavailable. Never forward HTTP ports. See the [connectivity review](docs/REUSE_DECISIONS.md).
 
 ## App catalogue
 
@@ -107,3 +109,26 @@ The optional Chrome test includes a generated WAV. For video coverage also set H
 The signed iPad development build was checked with a temporary loopback test harness. It exercised dashboard and catalogue delivery, a byte-range response from a synthetic media file, share revocation, two scheduled MicroPython results one minute apart and an infinite-loop timeout. The harness was removed for the normal build. This check did not exercise remote connectivity or media decoding over physical Wi-Fi.
 
 Chrome on macOS verified catalogue search, launch links, disabled package entries, WAV and H.264 MP4 playback and seeking against the loopback server. The normal signed app was installed and launched on the physical iPad after removing the diagnostic harness.
+
+## Private services
+
+Keep HomePad in the foreground. Enable services only with trusted clients. To repeat the advanced host checks install OpenSSL 3 or later, then run `sh scripts/test-https.sh` and `node --test scripts/dashboard.test.cjs`. The shell script creates a temporary loopback certificate for curl and the worker test. Plain `swift test` skips that integration case. Use `python3 scripts/check-dependencies.py` to check public component pins against OSV.
+
+### Set up HTTPS
+
+1. Obtain a password-protected PKCS#12 file containing a unique server identity and private key, at most 64 KiB. Use an IP subject alternative name for the iPad's actual IPv4 address and serverAuth usage. Have the issuing CA trusted by the client. Transfer the file securely to local Files. Keep the passphrase separate. Never commit either. Use a leaf issued by a CA your client already trusts or explicitly validate a private test certificate out of band.
+2. Stop HomePad. Disable **Use admin as password**, turn on **HTTPS · one approved client**, enter the PKCS#12 password and import the identity. Expand Dashboard access and enter the client’s exact IPv4. Start the server. Check the displayed IP and port, reveal the separate HTTPS password and sign in as admin. Stop if the browser reports a certificate error.
+3. Check that `curl -i https://IP:8800/api/status` returns 401 and `curl --user admin https://IP:8800/api/overview` prompts for the password then returns JSON. Substitute the actual endpoint. With a private CA add `--cacert /path/to/ca.pem`. A different peer must fail to connect. Never use insecure certificate bypasses.
+4. Open **Private services**. Each grant is independent, lasts up to 30 minutes and requires local approval. Stop the dashboard to revoke all. Optional HTTPS restoration needs identity import again after relaunch. No services start at boot. Restoring the listener never restores service grants.
+
+For a tailnet trial, connect both devices using the [official Tailscale app](https://tailscale.com/docs/install/ios), restrict access to the required peer and ports, then choose **VPN address only**. Compare the displayed tunnel candidate to the iPad address in Tailscale. Use that IP for certificate and URL, and the client’s tailnet IPv4 for the allowed address. Repeat the checks from outside local Wi-Fi. An address in shared IPv4 space does not establish reachability or identify the VPN. No Serve, Funnel, public forwarding or embedded daemon. Website hosting remains LAN-only.
+
+### Test each service
+
+* **SQLite** — Choose `notes` on the iPad, turn off read-only and approve. In the browser enter its code. Run Create database once, Save record with a key and value, then Browse with a blank key. Export an encrypted backup, change the record, select Restore backup and choose the exported file. Check the original value. Reopen with a read-only grant and verify changes are unavailable. Backups need this device's Keychain key and the same database name.
+* **Local AI** — Load the linear regression demo on iPad. Enter its code, select Model details and predict with `{"x":7}`. Expect y near 15. Unload and verify the old grant fails. A trusted single-file .mlmodel up to 16 MiB with scalar Double inputs and outputs may also be selected. CPU only and all compute units are preferences.
+* **Camera** — Set orientation and choose camera, resolution and JPEG rate. Optionally enable local face count. Tap Share live camera and grant iPadOS permission. Check the visible red stop button. Enter the camera code and select View live in the browser. Try a wrong code first. Stop locally and verify frames cease. Test denial and interruption separately. No audio or recording. Viewers can save frames.
+* **SSH and SFTP** — Use `ssh-keygen -t ed25519 -f ~/.ssh/homepad-test` with an unused path. Paste only the .pub line on the iPad, choose a port such as 2222, enable commands and/or SFTP and authorize. From the approved client use `ssh -o IdentitiesOnly=yes -i ~/.ssh/homepad-test -p 2222 homepad@IP help`. Compare the SHA256 host fingerprint to the iPad before accepting. Only the six built-in utilities are supported. For SFTP enable writes to test `sftp -o IdentitiesOnly=yes -i ~/.ssh/homepad-test -P 2222 homepad@IP`. Try mkdir, put, ls, rename, get, rm and rmdir. Upload a new name under 4 MiB. Repeat in read-only mode. Revoke locally and confirm a new connection fails.
+* **Cluster** — Use separate identities on two iPads. On the worker approve the coordinator’s IP. On the coordinator approve the browser IP. Start both HTTPS listeners. Load the demo on the worker and enable worker access. Enter its IP, port, displayed certificate SHA-256 and temporary worker code directly on the coordinator. Verify and connect. Enter the new coordinator code in the browser’s Cluster panel. Check device and model, then run the sample input. Revoke on the worker and verify a new job fails. Remove on the coordinator. A selected worker may be offline.
+
+See [API](docs/API_COMPATIBILITY.md), [security](docs/SECURITY_ARCHITECTURE.md), [risks](docs/THREAT_MODEL.md), [measurements](docs/BENCHMARKS.md) and [implementation status](docs/IMPLEMENTATION_STATUS.md).

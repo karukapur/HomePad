@@ -1,4 +1,6 @@
-# Next validation and milestones
+# Earlier validation and milestones
+
+See [current checkpoint](IMPLEMENTATION_STATUS.md) for all advanced work after these historical milestones.
 
 1. Signed iPad launch and dashboard LAN access verified. Verify file transfers separately. Repeat stop/start 30 times in Instruments, record memory and energy over an hour with concurrent clients, check that event storage stays bounded. Verify screen lock, background, Wi-Fi changes and thermal behavior. Establish TLS trust and bounded sessions before sensitive services.
 2. Verify picker grants, revocation, multi-GB interrupted transfers and peak memory on hardware. Assess WebDAV again after TLS and evaluate writable external provider coordination.

@@ -103,7 +103,7 @@ struct ControlPanel: View {
                         TextField("Allowed client IPv4", text: $client)
                             .keyboardType(.decimalPad).autocorrectionDisabled()
                             .disabled(busy || service.active != nil)
-                        Text("Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
+                        Text(secure ? "Enter the exact approved client address on the selected network. TLS and login are required." : "Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
                     }
                     if let active = service.active {
                         Text(verbatim: active.url).font(.title2.monospaced()).textSelection(.enabled)
@@ -204,22 +204,46 @@ struct ControlPanel: View {
                 }
             }
             .navigationTitle("HomePad")
+            .safeAreaInset(edge: .top) {
+                if service.cameraStarting || service.codes[.camera] != nil {
+                    Button { service.disable(.camera) } label: {
+                        Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
+                            .frame(maxWidth: .infinity).padding(10)
+                    }.background(Color.red).foregroundStyle(.white).bold()
+                }
+            }
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
             if case .success(let folder) = result { share(folder) }
             else { message = "Could not open that folder." }
         }
         .preferredColorScheme(mode ? .dark : nil)
+        #if DEBUG
+        .task {
+            if CommandLine.arguments.contains("--check-native-services") {
+                do {
+                    message = try await DeviceChecks.run()
+                    print("HomePad checks · " + message)
+                } catch {
+                    message = "Native service checks failed"
+                    print("HomePad checks failed · " + String(describing: type(of: error)))
+                }
+            }
+        }
+        #endif
         .onAppear {
                 UIDevice.current.isBatteryMonitoringEnabled = true
                 if CommandLine.arguments.contains("--use-username-as-password") { simpleLogin = true }
             }
+        .onChange(of: client) { _ in wanted = false }
+        .onChange(of: port) { _ in wanted = false }
+        .onChange(of: tunnelOnly) { _ in wanted = false }
         .onChange(of: secure) { _ in secret = ""; wanted = false }
         .onChange(of: mode) { UIApplication.shared.isIdleTimerDisabled = $0 && service.active != nil }
         .onChange(of: service.active) { if $0 == nil { mode = false } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in service.pressure() }
-        .task(id: "\(secure)-\(restore)-\(wanted)-\(identity != nil)-\(phase)-\(spec?.url ?? "")-\(client)-\(service.active != nil)-\(attempts)") {
-            guard secure, restore, wanted, identity != nil, !simpleLogin, phase == .active,
+        .task(id: "\(busy)-\(secure)-\(restore)-\(wanted)-\(identity != nil)-\(phase)-\(spec?.url ?? "")-\(client)-\(service.active != nil)-\(attempts)") {
+            guard !busy, secure, restore, wanted, identity != nil, !simpleLogin, phase == .active,
                   service.active == nil, spec != nil, attempts < 3 else { return }
             do { try await Task.sleep(for: .seconds(2 << attempts)) } catch { return }
             guard !busy, service.active == nil, !Task.isCancelled else { return }

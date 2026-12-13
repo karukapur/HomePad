@@ -1,0 +1,19 @@
+# Compatibility and evidence
+
+The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Generic iOS means an unsigned arm64 build. See the physical follow-up below for signed testing. No simulator, accelerator measurement or two-iPad run.
+
+|Capability|Host evidence|iPad evidence still required|
+|---|---|---|
+|Dashboard, Files, sites, Scripts|XCTest, Node and Chrome loopback|Recheck existing workflows after adding TLS|
+|HTTPS and Tailscale companion|TLS curl 401/200, trust mismatch and address policy|PKCS#12 import, exact interface bind, outside-Wi-Fi reachability, path change and reconnect|
+|Restricted SSH and scoped SFTP|ssh, ssh-keygen, sftp and modern scp|Keychain persistence, interruption, memory and repeated sessions|
+|SQLite|Encrypted images, HTTPS access policy and restores|Data Protection and relaunch|
+|Core ML|CPU-only demo prediction and cancellation|Local imports and hardware profiling|
+|Camera|JPEG encode/decode, Vision on synthetic image, locked API|Consent, live output, orientation, interruption and thermal throttling|
+|Manual worker|Two host services with pinning, prediction and revocation|Distinct devices and identities, partition and reconnect|
+|Linux|External interpreter CLI ran ARM64 probe. Separate unsigned iOS link probe|No app backend|
+|MLX and llama.cpp|Manifest and build-script evaluation|No linked engine or approved generation model|
+
+## Physical follow-up
+
+Signed development build installed in place on a connected iPad Pro 11-inch 3rd generation (iPad13,4). The opt-in debug check used temporary storage, a random in-memory key, a fresh SQLite actor per operation, the bundled CPU-only model and synthetic frames. Restore passed, x=7 returned 15.0250576 and JPEG decoding and Vision zero-face check passed. A temporary test-only listener using the app’s RestrictedSSH, SFTPStorage and FileStore with ephemeral keys and an isolated directory accepted the exact Mac IP over Wi-Fi. OpenSSH verified the supplied host key. Exec help, SFTP mkdir/put/rename/get/rm/rmdir and scp download passed with 524288-byte random data and matching bytes. OpenSSH warned about non-post-quantum key exchange. This bypassed the UI for test setup only. No production Keychain, live camera, user identity import, VPN, cluster or sustained memory claims. The temporary transfer harness was removed.
