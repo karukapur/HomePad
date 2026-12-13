@@ -73,29 +73,6 @@ struct ControlPanel: View {
                     if !message.isEmpty { Text(message).foregroundStyle(.orange) }
                     Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)
                 }
-                if service.active != nil {
-                    Section("Websites") {
-                        LabeledContent("Running sites", value: String(service.runningSites))
-                        Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to your local network without a password, even after file sharing ends.")
-                        Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
-                            .disabled(service.runningSites == 0)
-                    }
-                    Section("Personal NAS") {
-                        if let code = service.fileCode {
-                            Text(shareLabel)
-                            Button(showCode ? "Hide file code" : "Show file code") { showCode.toggle() }
-                            if showCode && phase == .active {
-                                Text(code).font(.title2.monospaced()).textSelection(.enabled)
-                            }
-                            Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
-                            Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
-                        } else {
-                            Text("HTTP exposes files and codes to network observers. Share test files only on isolated Wi-Fi. Anyone with the code and login can access the shared folder.")
-                            Button("Share HomePad Files · Read and write") { share() }
-                            Button("Choose folder · Read only") { choosing = true }
-                        }
-                    }
-                }
                 Section("Browser login · admin") {
                     Toggle("Use admin as password", isOn: $simpleLogin)
                         .disabled(busy || service.active != nil)
@@ -115,6 +92,30 @@ struct ControlPanel: View {
                             }.disabled(busy)
                         }
                     }
+                }
+                if service.active != nil {
+                    Section("Personal NAS") {
+                        if let code = service.fileCode {
+                            Text(shareLabel)
+                            Button(showCode ? "Hide file code" : "Show file code") { showCode.toggle() }
+                            if showCode && phase == .active {
+                                Text(code).font(.title2.monospaced()).textSelection(.enabled)
+                            }
+                            Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
+                            Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
+                        } else {
+                            Text("HTTP exposes files and codes to network observers. Share test files only on isolated Wi-Fi. Anyone with the code and login can access the shared folder.")
+                            Button("Share HomePad Files · Read and write") { share() }
+                            Button("Choose folder · Read only") { choosing = true }
+                        }
+                    }
+                    Section("Websites") {
+                        LabeledContent("Running sites", value: String(service.runningSites))
+                        Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to your local network without a password, even after file sharing ends.")
+                        Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
+                            .disabled(service.runningSites == 0)
+                    }
+                    ScriptControls(scripts: service.scripts, enable: service.enableScripts)
                 }
                 Section("Device") {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -149,5 +150,39 @@ struct ControlPanel: View {
             if $0 != .active { secret = ""; showCode = false }
             if $0 == .background { stop() }
         }
+    }
+}
+
+private struct ScriptControls: View {
+    @ObservedObject var scripts: Scripts
+    let enable: () -> Void
+    @Environment(\.scenePhase) private var phase
+    @State private var reveal = false
+
+    var body: some View {
+        Section("Scripts") {
+            if let code = scripts.code {
+                LabeledContent("Interpreter", value: scripts.running ? "Running" : "Ready")
+                if scripts.interval > 0 {
+                    LabeledContent("Repeat", value: "Every \(scripts.interval) min")
+                }
+                if !scripts.lastResult.isEmpty {
+                    LabeledContent("Last run", value: scripts.lastResult)
+                }
+                Button(reveal ? "Hide script code" : "Show script code") { reveal.toggle() }
+                if reveal && phase == .active {
+                    Text(code).font(.title2.monospaced()).textSelection(.enabled)
+                }
+                Text("Enter this code in Scripts on the dashboard. Leaving HomePad stops runs and clears history.")
+                if scripts.running || scripts.interval > 0 {
+                    Button("Stop run and schedule") { scripts.stop() }
+                }
+                Button("Turn off scripts", role: .destructive) { scripts.disable() }
+            } else {
+                Text("Anyone with the login and script code can run MicroPython on this iPad. HTTP exposes both codes. Use only trusted scripts on isolated Wi-Fi.")
+                Button("Allow scripts for 30 minutes") { enable(); reveal = true }
+            }
+        }
+        .onChange(of: phase) { if $0 != .active { reveal = false } }
     }
 }

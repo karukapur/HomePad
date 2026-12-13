@@ -39,6 +39,8 @@ final class FileTests: XCTestCase {
             var env = ProcessInfo.processInfo.environment
             env["HOMEPAD_FIXTURE_URL"] = spec.url
             env["HOMEPAD_FIXTURE_CODE"] = code
+            server.enableScripts()
+            env["HOMEPAD_SCRIPT_CODE"] = server.scripts.code
             runner.environment = env
             try runner.run()
             while runner.isRunning { try await Task.sleep(for: .milliseconds(100)) }

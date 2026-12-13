@@ -1,6 +1,6 @@
 # HomePad
 
-Use an iPad as a foreground server for a private health dashboard, optional file sharing and static websites. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
+Use an iPad as a foreground server for a private health dashboard, optional file sharing, static websites and foreground scripts. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
 
 **Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. WebDAV, shell access, application installation and background service are unavailable.
 
@@ -76,3 +76,12 @@ NODE_PATH="$qa/node_modules" HOMEPAD_BROWSER_TEST=1 swift test
 ```
 
 See [architecture](docs/ARCHITECTURE.md), [API](docs/API_COMPATIBILITY.md), [limits](docs/PLATFORM_LIMITATIONS.md), [audit](docs/UPSTREAM_AUDIT.md), [reuse decisions](docs/REUSE_DECISIONS.md), [dependencies](docs/DEPENDENCIES.md) and [roadmap](docs/ROADMAP.md).
+
+## Scripts
+
+1. Start the dashboard on the iPad. Under Scripts tap **Allow scripts for 30 minutes**. Only enable this on isolated Wi-Fi with trusted devices.
+2. In the dashboard open **Scripts** and enter the separate script code. Try **Run** with the sample or use `print(status)` to see all available readings. Optional values such as battery may be missing.
+3. Choose **Command** for one of `date`, `uptime`, `df -h`, `uname`, `echo TEXT` or `help`. These are iPad equivalents. Uptime measures the dashboard. Pipes, redirection and shell expansion are unavailable.
+4. Choose a repeat interval and **Start schedule** to run immediately and every 1, 5 or 15 minutes. One job can run at a time. **Stop schedule** cancels it. Disconnecting the browser leaves the schedule running. **Turn off scripts** on iPad revokes access and clears the last ten results. Backgrounding HomePad, stopping the server or reaching 30 minutes also ends access.
+
+Each MicroPython run starts fresh. Use print for output. Keep source and standard output within 8 KiB each. Runs time out after five seconds. No drafts or schedules are saved across sessions. Use only trusted scripts. See [runtime limitations](docs/PLATFORM_LIMITATIONS.md).
