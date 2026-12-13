@@ -1,0 +1,25 @@
+name: HomePad unsigned IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: sh scripts/test-https.sh
+      - run: node --test scripts/dashboard.test.cjs
+      - run: bash scripts/package-ipa.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: HomePad-unsigned
+          path: |
+            .build/distribution/HomePad.ipa
+            .build/distribution/HomePad.ipa.sha256
+            .build/distribution/revision.txt
+          if-no-files-found: error
+          retention-days: 3

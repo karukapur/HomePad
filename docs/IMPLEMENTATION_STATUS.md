@@ -20,3 +20,5 @@ The integrated host run with `HOMEPAD_BROWSER_TEST=1`, the Playwright Core modul
 Next physical checks are authenticated HTTPS in a real browser with a user-provided trusted PKCS#12, live camera approval, Tailscale authentication on both devices and two separate worker identities. Preserve all existing service data. Continue the remaining work above plus per-service health telemetry, multi-hour pressure and interruption tests, durable secret rotation, encrypted recovery across devices, broader permissions, reproducible dependency review and distribution QA. The current version is experimental.
 
 Pretrained follow-up. Completed six physical SmolLM2 trials. See BENCHMARKS for exact measurements. Debug-only profile hook uses the pinned digest. Host regression passed 16 XCTest and two Node tests.
+
+Packaging. Local unsigned Release IPA built from committed sources and passed app identity, iOS 16, arm64 and ZIP checks. Manual Actions workflow prepared, never triggered. AltStore signing and device install remain untested. See README.
