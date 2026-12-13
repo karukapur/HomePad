@@ -1300,7 +1300,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     </div>
   </div>
   <div class="card pad">
-    <h2>Local AI · Core ML</h2>
+    <h2>Local AI · Scalar predictions</h2>
     <p id="mlStatus">Off · Load a model on iPad.</p>
     <div id="mlTools" hidden>
       <div class="catalogueTools">
@@ -1520,7 +1520,7 @@ function catalogueEntries(state) {
     ['Tailscale','External integration','Connect in the official app, then select HTTPS and VPN address only on iPad. Verify access from your approved peer.'],
     ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
     state.gguf?['Local language models','Native','Generate text locally with llama.cpp.',state.secure?'private':null,state.secure?state.generate?'Ready':'Off':'HTTPS required','modules']:['Local language models','Experimental','Optional llama.cpp engine absent from this build.'],
-    ['Core ML','Native','Run scalar predictions on this device over HTTPS.',state.secure?'private':null,state.secure?state.predict?'Ready':'Off':'HTTPS required','modules'],
+    ['Scalar models','Native','Run scalar predictions on this device over HTTPS.',state.secure?'private':null,state.secure?state.predict?'Ready':'Off':'HTTPS required','modules'],
     ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
     ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
     ['Cluster','Native','Manually approve a worker for remote predictions.',state.secure?'private':null,state.node || 'No worker','modules'],

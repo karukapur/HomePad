@@ -30,6 +30,16 @@ public enum DeviceChecks {
         let input = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 320, height: 240))
         let frame = try CameraFrame.encode(input, detect: true, context: CIContext())
         guard frame.faces == 0, CIImage(data: frame.jpeg)?.extent == input.extent else { throw URLError(.cannotDecodeContentData) }
+        #if canImport(MLX)
+        guard let demo = Bundle.module.url(forResource: "Linear", withExtension: "hpmlx", subdirectory: "Models") else { throw Inference.Failure.unavailable }
+        for cpu in [true, false] {
+            let network = try Inference.load(url: demo, cpuOnly: cpu)
+            let data = try await network.run(Data(#"{"inputs":{"x":-7}}"#.utf8))
+            guard let response = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let outputs = response["outputs"] as? [String: Double], outputs["y"] == -13 else { throw Inference.Failure.unavailable }
+            print("HomePad MLX passed CPU only", cpu)
+        }
+        #endif
         #if canImport(llama)
         if CommandLine.arguments.contains("--profile-smol") { try await profile() }
         if let url = Bundle.module.url(forResource: "Test", withExtension: "gguf", subdirectory: "Models") {

@@ -39,3 +39,5 @@ Optional engine pin 4a32c88fe947583bd873da67a441138944e690a8 in scripts/build-ll
 SmolLM2-135M-Instruct Q4_K_M test model only. Upstream and conversion revisions and Apache-2.0 declarations in REUSE_DECISIONS. SHA-256 2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d. No bundled weights. The debug profiler reads a temporary app-container file only upon explicit launch request and unlinks it on return.
 
 Manual CI uses actions/checkout 11d5960a326750d5838078e36cf38b85af677262 and actions/upload-artifact ea165f8d65b6e75b540449e92b4886f43607fa02 (MIT, CI only). No signing, release API or production credentials.
+
+The optional iOS 17 build uses scripts/MLX.resolved, MLX Swift 5062160f61fc7e5d9e0612ad507f3b412085200b with MLX cfc675e9e59cb6ee29a647cf8fe87ef844eff879 and mlx-c 663004b70284a9b0dae055bd7e6391224446d7d9 submodules. Swift Numerics 1.1.1 at 0c0290ff6b24942dadb83a929ffaaa1481df04a2. Source/Cmlx/vendor-README.md identifies JSON 3.11.3, fmt 12.1.0 and patched upstream metal-cpp. Terms in THIRD_PARTY.md. Requires Swift 6.3 and the Metal toolchain. No base deployment change.

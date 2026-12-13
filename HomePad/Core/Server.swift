@@ -298,6 +298,11 @@ public struct Listener: Equatable {
     @Published public private(set) var modelLoading = false
     @Published public private(set) var modelSummary = ""
 
+    public func loadDenseDemo(cpuOnly: Bool) async {
+        guard Self.mlxAvailable, let url = Bundle.module.url(forResource: "Linear", withExtension: "hpmlx", subdirectory: "Models") else { return }
+        await loadModel(url: url, cpuOnly: cpuOnly)
+    }
+
     public func loadModel(url: URL? = nil, cpuOnly: Bool) async {
         guard active?.secure == true, !modelLoading, inference == nil, prediction == nil, languageModel == nil, decoding == nil else { return }
         guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {

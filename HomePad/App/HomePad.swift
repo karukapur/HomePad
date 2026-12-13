@@ -348,6 +348,10 @@ private struct ModelControls: View {
                 Toggle("CPU only", isOn: $cpuOnly)
                 Text("Load one trusted .mlmodel with Double inputs and outputs, up to 16 MiB. Verify its source and license. Access expires after 30 minutes. Check Server logs if loading fails.")
                 Button("Load linear regression demo") { Task { await service.loadModel(cpuOnly: cpuOnly) } }
+                if DashboardService.mlxAvailable {
+                    Text("Select a trusted .hpmlx dense model up to 1 MiB or run the MLX example. Turn off CPU only to request GPU execution.")
+                    Button("Load MLX dense demo") { Task { await service.loadDenseDemo(cpuOnly: cpuOnly) } }
+                }
                 if DashboardService.ggufAvailable {
                     Text("For a trusted text-only GGUF, enter the publisher’s SHA-256 before selecting the file. Turn off CPU only to request Metal. Large models may exhaust memory.")
                     TextField("GGUF SHA-256", text: $digest).textInputAutocapitalization(.never).autocorrectionDisabled()

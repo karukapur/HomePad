@@ -21,3 +21,7 @@ The SFTP adapter includes selected [Citadel sources](https://github.com/orlandos
 ### Optional llama.cpp
 
 [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp/tree/4a32c88fe947583bd873da67a441138944e690a8) including ggml and nlohmann JSON. MIT terms compatible with GPLv3. See [notices](HomePad/Core/Dashboard/Llama-LICENSE.txt). HomePad builds unmodified sources into an optional static Apple library and supplies a module map and Swift adapter. The upstream Python GGUF writer is only used for fixture generation. No pretrained model included.
+
+### Optional MLX
+
+[MLX Swift](https://github.com/ml-explore/mlx-swift/tree/5062160f61fc7e5d9e0612ad507f3b412085200b), MLX and mlx-c MIT. Includes upstream vendored fmt and nlohmann JSON MIT, PocketFFT BSD-3-Clause and metal-cpp Apache-2.0. Swift Numerics Apache-2.0 with runtime library exception. These permissive terms are compatible with GPLv3. See [notices](HomePad/Core/Dashboard/MLX-LICENSE.txt). Unmodified dependencies, HomePad adapter and original two-layer demo. No MLX LM dependencies.

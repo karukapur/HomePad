@@ -17,3 +17,17 @@ final class InferenceTests: XCTestCase {
         do { _ = try await job.value; XCTFail() } catch is CancellationError {}
     }
 }
+
+final class DenseImportTests: XCTestCase {
+    func testShapes() throws {
+        let valid = #"{"inputs":["z","x"],"outputs":["y"],"layers":[{"weights":[1,2],"bias":[3]}]}"#
+        let model = try DenseModel.parse(Data(valid.utf8))
+        XCTAssertEqual(model.inputs, ["z","x"])
+        for invalid in [valid.replacingOccurrences(of: "[1,2]", with: "[1]"),
+                        valid.replacingOccurrences(of: "[3]", with: "[]"),
+                        valid.replacingOccurrences(of: "\"z\"", with: "\"x\"")] {
+            XCTAssertThrowsError(try DenseModel.parse(Data(invalid.utf8)))
+        }
+        XCTAssertThrowsError(try DenseModel.parse(Data(count: 1048577)))
+    }
+}

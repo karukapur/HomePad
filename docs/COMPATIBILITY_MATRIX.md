@@ -12,7 +12,7 @@ The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Gene
 |Camera|JPEG encode/decode, Vision on synthetic image, locked API|Consent, live output, orientation, interruption and thermal throttling|
 |Manual worker|Two host services with pinning, prediction and revocation|Distinct devices and identities, partition and reconnect|
 |Linux|External interpreter CLI ran ARM64 probe. Separate unsigned iOS link probe|No app backend|
-|MLX|Manifest review|Requires separate iOS 17 product, no linked engine|
+|MLX Swift|Optional iOS 17+ build, bounded dense JSON shape checks|Signed iPad13,4 demo output -13 on CPU and GPU requests. No MLX LM or GPU trace for MLX.|
 |Optional llama.cpp|arm64 macOS CPU and Metal requests, digest mismatch, cancellation, HTTPS JSON and SSE. Built arm64 simulator library only|iPad13,4 generated eight tokens per preference with synthetic weights. Pretrained SmolLM2 tested. Metal System Trace confirmed GPU compute. See BENCHMARKS|
 
 ## Physical follow-up

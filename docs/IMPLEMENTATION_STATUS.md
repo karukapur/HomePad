@@ -22,3 +22,5 @@ Next physical checks are authenticated HTTPS in a real browser with a user-provi
 Pretrained follow-up. Completed six physical SmolLM2 trials. See BENCHMARKS for exact measurements. Debug-only profile hook uses the pinned digest. Host regression passed 16 XCTest and two Node tests.
 
 Packaging. Local unsigned Release IPA built from committed sources and passed app identity, iOS 16, arm64 and ZIP checks. Manual Actions workflow prepared, never triggered. AltStore signing and device install remain untested. See README.
+
+MLX follow-up supersedes the earlier engine screening. Optional isolated iOS 17+ variant built, signed and run on iPad13,4. MLX Swift executed a two-layer ReLU model at x=-7 and returned -13 under each CPU and GPU preference. No MLX GPU placement claim. Local data-only imports, HTTPS prediction and worker grants reuse the scalar service. Base with llama passed 17 XCTest and both Node dashboard tests. MLX LM text inference remains separate work. Next test larger imported dense networks and profile MLX specifically.
