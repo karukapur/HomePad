@@ -56,6 +56,12 @@ final class ServerTests: XCTestCase {
                 XCTAssertFalse(String(decoding: data, as: UTF8.self).contains(password))
             }
         }
+        let replacement = UUID().uuidString
+        try await server.start(spec, password: replacement, device: sample)
+        let revoked = try await request("/api/status", password)
+        let current = try await request("/api/status", replacement)
+        XCTAssertEqual(revoked.0, 401)
+        XCTAssertEqual(current.0, 200)
         await server.stop()
         XCTAssertNil(server.active)
         do { _ = try await request("/"); XCTFail("still listening") } catch {}

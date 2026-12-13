@@ -60,6 +60,8 @@ public struct Listener: Equatable {
     @Published public private(set) var active: Listener?
     @Published public private(set) var logs = [String]()
     private var gateway: SecureGateway?
+    private var loginDigest: SHA256.Digest?
+    private let grantLifetime: Duration
     private var budget = LoginBudget()
     private var lastAuthEvent = -60.0
     private func permit(_ peer: String, valid: Bool) -> Bool {
@@ -381,8 +383,9 @@ public struct Listener: Equatable {
     private func grant(_ feature: Feature) {
         codes[feature] = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0.prefix(12)).base64EncodedString() }
         record(feature.label + " enabled for 30 minutes")
-        expirations[feature] = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(1800)) } catch { return }
+        expirations[feature]?.cancel()
+        expirations[feature] = Task { [weak self, grantLifetime] in
+            do { try await Task.sleep(for: grantLifetime) } catch { return }
             self?.disable(feature)
         }
     }
@@ -515,7 +518,8 @@ public struct Listener: Equatable {
         self.init(siteDirectory: base.appendingPathComponent("HomePad Websites", isDirectory: true))
     }
 
-    init(siteDirectory: URL) {
+    init(siteDirectory: URL, grantLifetime: Duration = .seconds(1800)) {
+        self.grantLifetime = grantLifetime
         databases = Database(siteDirectory.deletingLastPathComponent().appendingPathComponent("HomePad Databases"))
         sites = Websites(base: siteDirectory)
         sites.onRunningChange = { [weak self] count in self?.runningSites = count }
@@ -578,6 +582,7 @@ public struct Listener: Equatable {
 
     public func stop() async {
         certificateHash = ""
+        loginDigest = nil
         generation += 1
         gateway?.stop()
         gateway = nil
@@ -601,7 +606,10 @@ public struct Listener: Equatable {
 
     public func start(_ spec: Listener, password: String, identity: SecIdentity? = nil, device: @escaping @MainActor () -> Device) async throws {
         guard !spec.secure && password == Self.username || password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
-        if desired == spec, server != nil { return }
+        let credential = "Basic " + Data("\(Self.username):\(password)".utf8).base64EncodedString()
+        let digest = SHA256.hash(data: Data(credential.utf8))
+        let pin = try identity.map(Worker.fingerprint) ?? ""
+        if desired == spec, server != nil, loginDigest == digest, certificateHash == pin { return }
         let ticket = generation + 1
         await stop()
         guard ticket == generation else { throw CancellationError() }
@@ -611,19 +619,18 @@ public struct Listener: Equatable {
         let http: HTTPServer
         if spec.secure {
             guard let identity else { throw URLError(.clientCertificateRequired) }
-            certificateHash = try Worker.fingerprint(identity)
+            certificateHash = pin
             let relay = try SecureGateway(spec: spec, identity: identity)
             gateway = relay
             http = makeServer(sockaddr_un.unix(path: relay.path))
         } else {
             http = makeServer(try sockaddr_in.inet(ip4: spec.ip, port: spec.port))
         }
-        let credential = "Basic " + Data("\(Self.username):\(password)".utf8).base64EncodedString()
-        let digest = SHA256.hash(data: Data(credential.utf8))
         guard let resource = Bundle.module.url(forResource: "dashboard", withExtension: "html") else {
             throw CocoaError(.fileNoSuchFile)
         }
         let html = try Data(contentsOf: resource)
+        loginDigest = digest
         desired = spec
         server = http
         await http.appendRoute("*") { [weak self] request in

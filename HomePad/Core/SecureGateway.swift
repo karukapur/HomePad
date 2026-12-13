@@ -8,6 +8,7 @@ import Security
     private let listener: NWListener
     let path: String
     private var connections = [UUID: (NWConnection, NWConnection)]()
+    private var deadlines = [UUID: Task<Void, Never>]()
     private var pending: CheckedContinuation<Void, Error>?
     private var stopped = false
     private let client: IPv4Address
@@ -76,7 +77,10 @@ import Security
         }
         pump(id, incoming, local)
         pump(id, local, incoming)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1800) { [weak self] in self?.close(id) }
+        deadlines[id] = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1800)) } catch { return }
+            self?.close(id)
+        }
     }
 
     private func pump(_ id: UUID, _ source: NWConnection, _ destination: NWConnection) {
@@ -96,6 +100,7 @@ import Security
     }
 
     private func close(_ id: UUID) {
+        deadlines.removeValue(forKey: id)?.cancel()
         guard let pair = connections.removeValue(forKey: id) else { return }
         pair.0.cancel()
         pair.1.cancel()

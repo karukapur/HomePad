@@ -53,6 +53,13 @@ final class SecureTests: XCTestCase {
             while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
             XCTAssertEqual(String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), String(status))
         }
+        let untrusted = Process()
+        untrusted.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+        untrusted.arguments = ["-s", "--noproxy", "*", "--max-time", "5", spec.url]
+        untrusted.standardOutput = FileHandle.nullDevice
+        try untrusted.run()
+        while untrusted.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(untrusted.terminationStatus, 60)
         try await post("camera", "wrong", "{}", 423)
         let create = #"{"action":"create"}"#
         try await post("database", "wrong", create, 423)
@@ -123,6 +130,16 @@ final class SecureTests: XCTestCase {
         server.pressure()
         try await post("database", read, create, 423)
         await server.stop()
+        let short = DashboardService(siteDirectory: URL(fileURLWithPath: root + "/expiry"), grantLifetime: .milliseconds(150))
+        try await short.start(spec, password: password, identity: identity) {
+            Device(model: "Temporary", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)
+        }
+        try short.enableDatabase(name: "sample", readOnly: true, key: key)
+        let expired = try XCTUnwrap(short.codes[.database])
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(short.codes[.database])
+        try await post("database", expired, "{}", 423)
+        await short.stop()
     }
     #endif
 }
