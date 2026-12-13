@@ -1,5 +1,6 @@
 import SwiftUI
 import HomePadCore
+import UniformTypeIdentifiers
 
 @main struct HomePad: App {
     var body: some Scene { WindowGroup { ControlPanel() } }
@@ -11,6 +12,9 @@ struct ControlPanel: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("dashboardPort") private var port = "8800"
     @AppStorage("useUsernameAsPassword") private var simpleLogin = false
+    @State private var choosing = false
+    @State private var showCode = false
+    @State private var shareLabel = ""
     @State private var mode = false
     @State private var busy = false
     @State private var secret = ""
@@ -20,6 +24,15 @@ struct ControlPanel: View {
         guard let ip = wifi.ip, let value = UInt16(port) else { return nil }
         return Listener(ip: ip, port: value)
     }
+    private func share(_ folder: URL? = nil) {
+        do {
+            try service.enableFiles(folder: folder)
+            shareLabel = folder.map { $0.lastPathComponent + " · Read only" } ?? "HomePad Files · Read and write"
+            showCode = true
+            message = ""
+        } catch { message = "Could not share that folder. Try an available local folder." }
+    }
+
     private func stop() {
         mode = false
         secret = ""
@@ -60,6 +73,23 @@ struct ControlPanel: View {
                     if !message.isEmpty { Text(message).foregroundStyle(.orange) }
                     Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary)
                 }
+                if service.active != nil {
+                    Section("Personal NAS") {
+                        if let code = service.fileCode {
+                            Text(shareLabel)
+                            Button(showCode ? "Hide file code" : "Show file code") { showCode.toggle() }
+                            if showCode && phase == .active {
+                                Text(code).font(.title2.monospaced()).textSelection(.enabled)
+                            }
+                            Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
+                            Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
+                        } else {
+                            Text("HTTP exposes files and codes to network observers. Share test files only on isolated Wi-Fi. Anyone with the code and login can access the shared folder.")
+                            Button("Share HomePad Files · Read and write") { share() }
+                            Button("Choose folder · Read only") { choosing = true }
+                        }
+                    }
+                }
                 Section("Browser login · admin") {
                     Toggle("Use admin as password", isOn: $simpleLogin)
                         .disabled(busy || service.active != nil)
@@ -97,6 +127,10 @@ struct ControlPanel: View {
             }
             .navigationTitle("HomePad")
         }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+            if case .success(let folder) = result { share(folder) }
+            else { message = "Could not open that folder." }
+        }
         .preferredColorScheme(mode ? .dark : nil)
         .onAppear {
                 UIDevice.current.isBatteryMonitoringEnabled = true
@@ -106,7 +140,7 @@ struct ControlPanel: View {
         .onChange(of: service.active) { if $0 == nil { mode = false } }
         .onChange(of: wifi.ip) { _ in if service.desired != nil { stop() } }
         .onChange(of: phase) {
-            if $0 != .active { secret = "" }
+            if $0 != .active { secret = ""; showCode = false }
             if $0 == .background { stop() }
         }
     }

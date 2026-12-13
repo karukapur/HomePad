@@ -1,8 +1,8 @@
 # HomePad
 
-Use an iPad as a foreground server for a private, read-only health dashboard. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
+Use an iPad as a foreground server for a private health dashboard and optional file share. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
 
-**Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. File hosting, shell access, application installation and background service are unavailable.
+**Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. WebDAV, shell access, application installation and background service are unavailable.
 
 ## Build
 
@@ -42,8 +42,25 @@ Expect 401 then JSON after entering the password. Stop the server and confirm th
 
 If unavailable, check Local Network permission, private IPv4, port conflicts and router client isolation. Reopen the app and restart after a network change. Use the exact IP, no proxy or hostname. If signing fails, check the selected team, unique identifier and device readiness.
 
+## Personal NAS
+
+1. Start the dashboard. Under Personal NAS on the iPad, tap **Share HomePad Files** for writable private storage, or **Choose folder** to share a selected folder read-only. Only share local, non-sensitive test data. The browser can access all visible descendants.
+2. On your Mac refresh the dashboard, open **Files** and enter the separate 12-character code shown on the iPad. The dashboard login alone cannot access files.
+3. Try New folder, Upload, click a filename to download, then compare both copies. Hover over a row for rename and delete. Delete is permanent and folders must be empty. Files in private storage persist across launches but deleting HomePad removes them. Keep backups.
+4. Disconnect clears the code in that tab. Use **Stop sharing** on iPad to revoke access for everyone. Sharing expires after 30 minutes, including active transfers. Start a new share to get another code.
+
+One upload at a time, 4 GiB per file, 256 MiB free-space reserve checked before upload, 5,000 entries per directory and 32 path components. No overwrite or resume. Hidden items, links and unsupported names are excluded. Selected folders must support local descriptor access. Cloud-only files and some providers may be unavailable. Disconnect external storage only after stopping sharing.
+
 ## Verification scope
 
-The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The developer confirmed a signed launch on an iPad. Keychain persistence, LAN access, reconnect and power behavior still require device testing.
+The unsigned iPadOS build and macOS loopback XCTest suite passed. Host checks cover listener policy, authentication, dashboard delivery, rejected paths and writes, 16 concurrent requests, status JSON, shutdown and restart. Node checks cover theme tokens and dashboard rendering against a minimal DOM fixture. No simulator runtime was installed. The developer confirmed a signed launch on an iPad. Chrome and the authenticated status API reached the physical iPad over Wi-Fi. File transfers have been checked on macOS loopback with a 16 MiB plus three byte round trip and a separate Chrome workflow. Physical file transfers, picker behavior, memory under multi-GB transfers and reconnect still require device testing.
+
+Optional real-browser test with Google Chrome installed
+
+```sh
+qa=$(mktemp -d)
+npm install --prefix "$qa" --ignore-scripts playwright-core@1.56.1
+NODE_PATH="$qa/node_modules" HOMEPAD_BROWSER_TEST=1 swift test
+```
 
 See [architecture](docs/ARCHITECTURE.md), [API](docs/API_COMPATIBILITY.md), [limits](docs/PLATFORM_LIMITATIONS.md), [audit](docs/UPSTREAM_AUDIT.md), [reuse decisions](docs/REUSE_DECISIONS.md), [dependencies](docs/DEPENDENCIES.md) and [roadmap](docs/ROADMAP.md).

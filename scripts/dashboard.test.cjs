@@ -28,8 +28,19 @@ test('dashboard scripts render and clear stale service state on disconnect', asy
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(node('#service').textContent,'Dashboard · running');
   assert.match(node('#stats').innerHTML,/Unavailable/);
+  context.fetch=async()=>({ok:true,status:200,json:async()=>({entries:[
+    {name:'<img src=x>',size:4,modified:0,dir:false},{name:'Pictures',dir:true,modified:0}
+  ],readOnly:false,free:4096})});
+  await vm.runInContext("loadFiles('')",context);
+  assert.match(node('#fRows').innerHTML,/&lt;img src=x&gt;/);
+  assert.ok(node('#fRows').innerHTML.indexOf('Pictures') < node('#fRows').innerHTML.indexOf('img src'));
+  assert.match(node('#fRows').innerHTML,/data-act="delete"/);
+  vm.runInContext("files.readOnly=true;drawFiles()",context);
+  assert.doesNotMatch(node('#fRows').innerHTML,/data-act="delete"/);
+  vm.runInContext("files.key='test'",context);
   context.fetch=async()=>({ok:false});
   await vm.runInContext('refresh()',context);
   assert.equal(node('#health').textContent,'Disconnected');
   assert.equal(node('#stats').innerHTML,'');
+  assert.equal(node('#fRows').innerHTML,'');
 });

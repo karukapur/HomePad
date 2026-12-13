@@ -1125,6 +1125,7 @@ html[data-skin^="el-capitane"] dialog[open] { animation: mac-sheet .32s var(--ea
 @keyframes mac-sheet { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
 html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html[data-skin^="el-capitane"] .side, html[data-skin^="el-capitane"] .top { background: var(--surface); } }
+[data-view="files"] [hidden] { display:none!important }
 </style>
 </head>
 <body>
@@ -1215,6 +1216,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       </div></div>
 <!-- Adapted 2026-12-13 from Homedroid, sudiptacmd and contributors, GPL-3.0 -->
 <div class="ng solo"><div class="ng-items"><a href="#logs" data-tab="logs"><svg class="i"><use href="#i-menu"/></svg><span class="nav-label">Server logs</span></a></div></div>
+<div class="ng solo"><div class="ng-items"><a href="#files" data-tab="files"><svg class="i"><use href="#i-folder"/></svg><span class="nav-label">Files</span></a></div></div>
 </nav></aside>
   <header class="top">
     <button class="btn ghost icon" id="navToggle" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
@@ -1227,6 +1229,37 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <div class="stats" id="stats"></div>
 <h2>Services</h2><div class="card pad row" id="service"></div>
 </section>
+    <section data-view="files" hidden>
+      <div class="page-head"><div><h1>Files</h1><div class="sub">Share files with your iPad over local Wi-Fi.</div></div></div>
+      <form id="unlockFiles" class="card pad">
+        <h2>Connect to a folder</h2>
+        <p>On your iPad, open Personal NAS and choose a folder to share. Enter the 12-character code shown there.</p>
+        <div class="row"><input type="password" id="fileCode" required maxlength="12" aria-label="File code" placeholder="File code" autocomplete="off" style="max-width:18em">
+        <button class="btn primary">Connect</button></div>
+        <p class="hint">Sharing lasts 30 minutes. HTTP is unencrypted. Use test files on isolated Wi-Fi only.</p>
+      </form>
+      <p role="status" id="fStatus"></p>
+      <div id="browser" hidden>
+      <div class="toolbar">
+        <span class="hint" id="fFree"></span>
+        <button class="btn ghost" data-act="refresh">Refresh</button><button class="btn ghost" data-act="lock">Disconnect</button>
+        <div class="grow"></div>
+        <button class="btn" data-act="mkdir" title="New folder"><svg class="i"><use href="#i-folder-plus"/></svg><span class="lbl">New folder</span></button>
+        <button class="btn primary" data-act="pickFiles"><svg class="i"><use href="#i-upload"/></svg>Upload</button>
+        <input type="file" id="fPick" multiple class="hidden">
+      </div>
+      <div class="card drop" id="fBox">
+        <div class="crumbs" id="fCrumbs"></div>
+        <table class="ftable">
+          <thead><tr>
+            <th tabindex="0" data-sort="name">Name</th><th class="c-size" tabindex="0" data-sort="size">Size</th><th class="c-date" tabindex="0" data-sort="modified">Modified</th><th class="c-acts"><span class="sr">Actions</span></th>
+          </tr></thead>
+          <tbody id="fRows"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="fileHint">Select a file to download it. Uploads never replace existing files.</p>
+      </div>
+    </section>
 <section data-view="logs" hidden><h1>Server logs</h1><pre class="card pad" style="white-space:pre-wrap" id="events"></pre></section>
 <p class="hint">Development HTTP · Keep HomePad open on your iPad. Close your private browser window to sign out.</p>
 <p class="hint">Based on Homedroid by sudiptacmd and contributors · GPL-3.0</p>
@@ -1256,7 +1289,7 @@ function menu(open) {
 $('#navToggle').onclick = () => menu(true);
 $('#navClose').onclick = $('#navBackdrop').onclick = () => menu(false);
 function navigate() {
-  const tab = location.hash === '#logs' ? 'logs' : 'overview';
+  const tab = location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
@@ -1283,10 +1316,154 @@ async function refresh() {
     renderOverview(await response.json());
   } catch {
     $('#health').textContent = 'Disconnected';
+    if (files.key) disconnectFiles();
     $('#stats').replaceChildren();
     $('#service').textContent = 'Status unavailable';
   }
   setTimeout(refresh,3000);
 }
+// ---- Files (adapted from Homedroid, GPL-3.0) ----
+const files = {path:'',entries:[],sort:'name',desc:false,key:'',busy:false,readOnly:true};
+const $$ = selector => [...document.querySelectorAll(selector)];
+const setHTML = (node, html) => { node.innerHTML = html; };
+const join = (...parts) => parts.filter(Boolean).join('/');
+const KINDS = {video: /\.(mp4|m4v|mkv|webm|mov|avi|ts|wmv)$/i, image: /\.(jpe?g|png|gif|webp|avif|heic|bmp|svg)$/i, audio: /\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i, archive: /\.(zip|tar|gz|tgz|xz|7z|rar|iso|apk)$/i};
+const kind = name => Object.keys(KINDS).find(k => KINDS[k].test(name)) || 'file';
+const dateFmt = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+function disconnectFiles() {
+  files.key = files.path = $('#fileCode').value = '';
+  files.entries = [];
+  $('#browser').hidden = true;
+  $('#unlockFiles').hidden = false;
+  $('#fRows').innerHTML = $('#fCrumbs').innerHTML = '';
+}
+function checkFileStatus(status) {
+  if (status >= 200 && status < 300) return;
+  if (status === 403 || status === 423) disconnectFiles();
+  throw Error(({400:'Use a valid name without a leading dot, colon or slash.',403:'Check your file code and access permissions.',
+    404:'Item unavailable. Refresh the folder.',409:'Name in use, upload in progress or folder not empty.',
+    413:'Limit exceeded. Use files up to 4 GiB and folders with at most 5,000 items.',
+    423:'Enable sharing on the iPad and enter its new code.',507:'Not enough free space. Leave 256 MiB free.'})[status] || 'Transfer failed. Check the iPad and retry.');
+}
+async function fileRequest(action, path, name) {
+  const headers = {'X-HomePad-Key':files.key};
+  if (action === 'delete') headers['X-HomePad-Confirm'] = 'delete';
+  const url = '/api/files/'+action+'?path='+encodeURIComponent(path)+(name?'&name='+encodeURIComponent(name):'');
+  const response = await fetch(url,{method:action==='list'?'GET':'POST',headers,cache:'no-store'});
+  checkFileStatus(response.status);
+  if (response.status !== 204) return response.json();
+}
+async function loadFiles(path) {
+  const d = await fileRequest('list',path);
+  files.path = path;
+  files.readOnly = d.readOnly;
+  d.label = d.readOnly ? 'Selected folder' : 'HomePad Files';
+  $('#unlockFiles').hidden = true;
+  $('#browser').hidden = false;
+  $('#fileHint').textContent = d.readOnly ? 'Read only · Select a file to download it.' : 'Select a file to download it. Uploads never replace existing files.';
+  for (const b of $$('#browser .toolbar [data-act="mkdir"], #browser .toolbar [data-act="pickFiles"]')) b.hidden = d.readOnly;
+  files.entries = d.entries;
+  $('#fFree').textContent = bytes(d.free) + ' free';
+  const parts = files.path ? files.path.split('/') : [];
+  setHTML($('#fCrumbs'), [`<a role="link" tabindex="0" data-act="cd" data-path="">${esc(d.label.replace(/ \(.*\)$/, ''))}</a>`]
+    .concat(parts.map((p, i) => `<span class="sep">/</span><a role="link" tabindex="0" data-act="cd" data-path="${esc(parts.slice(0, i + 1).join('/'))}">${esc(p)}</a>`)).join(''));
+  drawFiles();
+}
+function drawFiles() {
+  const {sort, desc} = files, dir = desc ? -1 : 1;
+  const list = [...files.entries].sort((a, b) => (b.dir - a.dir) ||
+    dir * (sort === 'name' ? a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}) : a[sort] - b[sort]));
+  $$('.ftable th[data-sort]').forEach(th => th.dataset.label ??= th.textContent);
+  $$('.ftable th[data-sort]').forEach(th => th.setAttribute('aria-sort', th.dataset.sort === sort ? (desc ? 'descending' : 'ascending') : 'none'));
+  $$('.ftable th[data-sort]').forEach(th => th.textContent = th.dataset.label + (th.dataset.sort === sort ? (desc ? ' ↓' : ' ↑') : ''));
+  const parent = files.path.split('/').slice(0, -1).join('/');
+  setHTML($('#fRows'), (files.path ? `<tr><td colspan="4"><div class="fname"><span class="ficon">${icon('up')}</span><a role="link" tabindex="0" data-act="cd" data-path="${esc(parent)}">Up one folder</a></div></td></tr>` : '')
+    + list.map(e => {
+      const p = join(files.path, e.name), k = e.dir ? "dir" : kind(e.name);
+      return `<tr>
+        <td><div class="fname"><span class="ficon ${k}">${icon(e.dir ? 'folder' : k)}</span>
+        <a role="link" tabindex="0" data-act="${e.dir?'cd':'download'}" data-path="${esc(p)}" title="${esc(e.name)}">${esc(e.name)}</a></div></td>
+        <td class="c-size">${e.dir ? '' : bytes(e.size)}</td>
+        <td class="c-date">${dateFmt.format(e.modified)}</td>
+        <td class="c-acts"><div class="acts">
+        ${files.readOnly?'':`<button class="btn ghost sm icon" data-act="rename" data-path="${esc(p)}" aria-label="Rename" title="Rename">${icon('edit')}</button>
+        <button class="btn ghost sm icon" data-act="delete" data-path="${esc(p)}" aria-label="Delete" title="Delete">${icon('trash')}</button>`}
+        </div></td></tr>`;
+    }).join('') + (list.length?'':`<tr><td colspan="4"><div class="empty">${icon('folder')}<div>This folder is empty.</div></div></td></tr>`));
+}
+
+async function fileTask(work) {
+  if (files.busy) return;
+  files.busy = true;
+  $('#fStatus').textContent = 'Working…';
+  try { await work(); $('#fStatus').textContent = ''; }
+  catch (e) { $('#fStatus').textContent = e.message; }
+  finally { files.busy = false; }
+}
+$('#unlockFiles').onsubmit = event => {
+  event.preventDefault();
+  fileTask(async () => {
+    files.key = $('#fileCode').value.trim();
+    $('#fileCode').value = '';
+    await loadFiles('');
+  });
+};
+function uploadFile(file) {
+  return new Promise((resolve,reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT','/api/files/upload?path='+encodeURIComponent(join(files.path,file.name)));
+    x.setRequestHeader('X-HomePad-Key',files.key);
+    let last = 0;
+    x.upload.onprogress = e => {
+      const now = performance.now();
+      if (now-last > 250) { last = now; $('#fStatus').textContent = file.name+' · '+bytes(e.loaded)+' of '+bytes(file.size); }
+    };
+    x.onload = () => { try { checkFileStatus(x.status); resolve(); } catch (e) { reject(e); } };
+    x.onerror = x.onabort = () => reject(Error('Upload interrupted. Check the iPad and retry.'));
+    x.send(file);
+  });
+}
+$('#fPick').onchange = event => {
+  const items = [...event.target.files];
+  event.target.value = '';
+  fileTask(async () => {
+    for (const file of items) {
+      if (file.size > 4294967296) throw Error('Maximum upload size is 4 GiB.');
+      await uploadFile(file);
+      await loadFiles(files.path);
+    }
+  });
+};
+$('#browser').onkeydown = e => {
+  if (e.key === 'Enter' && e.target.matches('a[data-act],th[data-sort]')) e.target.click();
+};
+$('#browser').onclick = event => {
+  const target = event.target.closest('[data-act],[data-sort]');
+  if (!target || files.busy) return;
+  const {act,path,sort} = target.dataset;
+  if (sort) { files.desc = files.sort === sort && !files.desc; files.sort = sort; return drawFiles(); }
+  if (act === 'pickFiles') return $('#fPick').click();
+  if (act === 'lock') return disconnectFiles();
+  fileTask(async () => {
+    const base = path?.split('/').pop();
+    if (act === 'cd') return loadFiles(path);
+    if (act === 'download') {
+      const {ticket} = await fileRequest('ticket',path);
+      const link = document.createElement('a');
+      link.download = base;
+      link.href = '/api/files/download?ticket='+encodeURIComponent(ticket);
+      return link.click();
+    }
+    if (act === 'mkdir' || act === 'rename') {
+      const name = prompt(act === 'mkdir'?'New folder':'Rename',base || '');
+      if (!name || name === base) return;
+      if (name.includes('/')) throw Error('Enter a single name without slashes.');
+      if (act === 'mkdir') await fileRequest(act,join(files.path,name));
+      else await fileRequest(act,path,name);
+    }
+    if (act === 'delete' && confirm('Permanently delete “'+base+'”? Only empty folders can be removed.')) await fileRequest(act,path);
+    await loadFiles(files.path);
+  });
+};
 refresh();
 </script></body></html>
