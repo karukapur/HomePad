@@ -63,3 +63,5 @@ The local grant selects exactly one name and read-only or read/write access for 
 * `{"action":"put","records":{"city":"Pune","room":"office"}}` atomically replaces up to 64 string values. Keys require 1–128 UTF-8 bytes and values allow up to 4096. No NUL characters.
 * `{"action":"list"}` returns bytes on disk and up to 50 [key,value] rows. Supply key to continue after it. Use action get or delete with key for one row.
 * `{"action":"backup"}` returns archive as Base64. POST that object with an additional action of restore to replace the same named database under the same device key. Keep a separate recovery plan for loss of that key. Backups are encrypted and device-bound.
+
+POST /api/v1/camera with the same HTTPS policy, camera code and `{}` returns jpeg (Base64), captured (monotonic uptime seconds) and optionally faces. The browser polls sequentially, at most five requests per second. No microphone, recordings, notifications or WebRTC. Disconnect stops viewing. Stop camera on iPad ends capture for all clients.

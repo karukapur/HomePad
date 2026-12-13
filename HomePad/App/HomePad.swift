@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import HomePadCore
 import UniformTypeIdentifiers
 
@@ -141,6 +142,7 @@ struct ControlPanel: View {
                 }
                 if service.active != nil {
                     if service.active?.secure == true {
+                        CameraControls(service: service)
                         Section("SQLite · encrypted storage") {
                             if let code = service.codes[.database] {
                                 Text(dbName + (readOnly ? " · Read only" : " · Read and write"))
@@ -224,7 +226,7 @@ struct ControlPanel: View {
         .onChange(of: host) { _ in if service.desired != nil { stop() } }
         .onChange(of: phase) {
             if $0 != .active { secret = ""; showCode = false }
-            if $0 == .background { passphrase = ""; stop() }
+            if $0 == .background { service.disable(.camera); passphrase = ""; stop() }
         }
     }
 }
@@ -260,5 +262,36 @@ private struct ScriptControls: View {
             }
         }
         .onChange(of: phase) { if $0 != .active { reveal = false } }
+    }
+}
+
+private struct CameraControls: View {
+    @ObservedObject var service: DashboardService
+    @State private var front = false
+    @State private var hd = false
+    @State private var fps = 3
+    @State private var faces = false
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        Section("Camera · no audio or recording") {
+            if service.cameraStarting || service.codes[.camera] != nil {
+                Label(service.cameraStarting ? "Starting camera" : "Camera active", systemImage: "video.fill").foregroundStyle(.red)
+                if phase == .active, let code = service.codes[.camera] { Text(code).monospaced() }
+                Button("Stop camera", role: .destructive) { service.disable(.camera) }
+            } else {
+                Toggle("Front camera", isOn: $front)
+                Toggle("720p instead of VGA", isOn: $hd)
+                Toggle("Count faces locally with Vision", isOn: $faces)
+                Picker("JPEG frames per second", selection: $fps) {
+                    ForEach([1,3,5], id: \.self) { Text(String($0)) }
+                }
+                Text("Set orientation before starting. An approved viewer can save frames. Check Server logs if capture fails.")
+                Button("Share live camera for 30 minutes") {
+                    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                    let orientation = AVCaptureVideoOrientation(rawValue: scene?.interfaceOrientation.rawValue ?? 1) ?? .portrait
+                    Task { await service.enableCamera(front: front, hd: hd, fps: fps, faces: faces, orientation: orientation) }
+                }
+            }
+        }
     }
 }

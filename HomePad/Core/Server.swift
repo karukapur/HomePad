@@ -1,4 +1,5 @@
 import Combine
+import AVFoundation
 import Foundation
 import FlyingFox
 import FlyingSocks
@@ -87,13 +88,56 @@ public struct Listener: Equatable {
     }
 
     public enum Feature: String, CaseIterable {
-        case database
+        case database, camera
         var label: String {
             switch self {
+            case .camera: return "Camera"
             case .database: return "SQLite"
             }
         }
     }
+    private var frame: CameraFrame?
+    @Published public private(set) var cameraStarting = false
+    #if os(iOS)
+    private var capture: CameraCapture?
+    private var cameraID = UUID()
+
+    public func enableCamera(front: Bool, hd: Bool, fps: Int, faces: Bool, orientation: AVCaptureVideoOrientation) async {
+        guard active?.secure == true, [1, 3, 5].contains(fps), capture == nil, !cameraStarting else { return }
+        cameraStarting = true
+        let id = cameraID
+        let authorized = await AVCaptureDevice.requestAccess(for: .video)
+        guard id == cameraID else { return }
+        guard authorized, active?.secure == true else {
+            cameraStarting = false
+            record("Camera permission unavailable")
+            return
+        }
+        let camera = CameraCapture { [weak self] image in
+            guard let self, self.cameraID == id else { return }
+            guard let image else {
+                self.record("Camera unavailable or interrupted")
+                self.disable(.camera)
+                return
+            }
+            self.frame = image
+            if self.cameraStarting {
+                self.cameraStarting = false
+                self.grant(.camera)
+            }
+        }
+        capture = camera
+        camera.start(front: front, hd: hd, fps: fps, faces: faces, orientation: orientation)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if self?.cameraID == id, self?.cameraStarting == true {
+                self?.record("Camera startup timed out")
+                self?.disable(.camera)
+            }
+        }
+    }
+    #endif
+
     private let databases: Database
     private var databaseGrant: (name: String, readOnly: Bool, key: SymmetricKey)?
     @Published public private(set) var codes = [Feature: String]()
@@ -118,6 +162,15 @@ public struct Listener: Equatable {
 
     public func disable(_ feature: Feature) {
         expirations.removeValue(forKey: feature)?.cancel()
+        if feature == .camera {
+            #if os(iOS)
+            cameraID = UUID()
+            capture?.stop()
+            capture = nil
+            #endif
+            frame = nil
+            cameraStarting = false
+        }
         if feature == .database { databaseGrant = nil }
         if codes.removeValue(forKey: feature) != nil { record(feature.label + " disabled") }
     }
@@ -141,6 +194,9 @@ public struct Listener: Equatable {
         do {
             let data: Data
             switch feature {
+            case .camera:
+                guard let frame, ProcessInfo.processInfo.systemUptime - frame.captured < 3 else { return reject(.serviceUnavailable) }
+                data = try JSONEncoder().encode(frame)
             case .database:
                 guard let grant = databaseGrant else { return reject(.locked) }
                 data = try await databases.execute(body, name: grant.name, readOnly: grant.readOnly, secret: grant.key)
@@ -346,7 +402,7 @@ public struct Listener: Equatable {
     private func respond(_ path: String, _ html: Data, _ sample: @MainActor () -> Device, _ ticket: Int) throws -> HTTPResponse {
         guard let active, ticket == generation else { return HTTPResponse(statusCode: .serviceUnavailable) }
         var headers: HTTPHeaders = [.contentType: "application/json", .cacheControl: "no-store",
-            HTTPHeader("Content-Security-Policy"): "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            HTTPHeader("Content-Security-Policy"): "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'",
             HTTPHeader("X-Content-Type-Options"): "nosniff", HTTPHeader("Cross-Origin-Resource-Policy"): "same-origin"]
         if path == "/" {
             record("Dashboard opened")
@@ -372,7 +428,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
-                    "secure": active.secure, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
+                    "secure": active.secure, "camera": codes[.camera] != nil, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

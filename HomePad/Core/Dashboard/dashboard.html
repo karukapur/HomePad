@@ -1265,6 +1265,19 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <section data-view="private" hidden>
   <div class="page-head"><div><h1>Private services</h1><div class="sub" id="privateStatus">Checking transport…</div></div></div>
   <div class="card pad">
+    <h2>Live camera</h2>
+    <p id="camStatus">Off · Start capture on iPad.</p>
+    <div id="camTools" hidden>
+      <div class="catalogueTools">
+        <input type="password" autocomplete="off" id="camCode" placeholder="Camera code from iPad" aria-label="Camera code">
+        <button class="btn" id="camStart">View live</button>
+        <button class="btn ghost" id="camStop">Disconnect</button>
+      </div>
+      <img id="camImage" alt="Live view from iPad" hidden style="max-width:100%;max-height:55vh">
+      <p id="camFaces"></p>
+    </div>
+  </div>
+  <div class="card pad">
     <h2>SQLite databases</h2><p id="dbStatus"></p>
     <div id="dbTools" hidden>
       <div class="catalogueTools">
@@ -1432,6 +1445,7 @@ function navigate() {
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
+  if (tab !== 'private') {closeCamera();clearDatabase()}
   if (tab !== 'files') closePlayer();
   if (tab === 'deploys') $('#reloadSites').click();
 }
@@ -1454,7 +1468,8 @@ function catalogueEntries(state) {
     ['Tailscale','External integration','Connect in the official app, then select HTTPS and VPN address only on iPad. Verify access from your approved peer.'],
     ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
     ['Local language models','Experimental','Under evaluation. No model or inference engine is installed.'],
-    ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', 'private',state.database || 'Off','modules'],
+    ['Live camera','Native','View JPEG frames over HTTPS after local consent.', state.secure?'private':null,state.secure?state.camera?'Active':'Off':'HTTPS required','camera'],
+    ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', state.secure?'private':null,state.secure?state.database || 'Off':'HTTPS required','modules'],
     ['Multi-device management','Unsupported','Manage each iPad separately. Cluster pairing is unavailable.'],
     ['SSH and SFTP','Unsupported','No SSH server is bundled. Use Files for local transfers.'],
     ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
@@ -1479,7 +1494,7 @@ function drawCatalogue() {
       <div class="row">${icon(glyph || 'modules')}<h3>${esc(name)}</h3></div>
       <div class="hint">${esc(type)} · ${esc(state || 'Unavailable')}</div>
       <div class="grow">${esc(description)}</div>
-      ${route ? `<a class="btn" href="#${route}" aria-label="Open ${esc(name)}">Open ${({files:'Files',deploys:'Websites',scripts:'Scripts'})[route]}</a>` : ''}
+      ${route ? `<a class="btn" href="#${route}" aria-label="Open ${esc(name)}">Open ${({files:'Files',deploys:'Websites',scripts:'Scripts',private:'Private services'})[route]}</a>` : ''}
     </article>`).join('');
 }
 $('#catalogueSearch').oninput = $('#catalogueFilter').onchange = drawCatalogue;
@@ -1493,7 +1508,36 @@ function clearDatabase() {
   for(const id of ['dbCode','dbKey','dbValue','dbImport']) $('#'+id).value='';
   $('#dbResult').textContent='';
 }
+let cameraSession = 0;
+function closeCamera() {
+  cameraSession++;
+  $('#camImage').hidden=true;
+  $('#camImage').src='';
+  $('#camCode').value='';
+  $('#camFaces').textContent='';
+}
+$('#camStop').onclick=closeCamera;
+$('#camStart').onclick=async () => {
+  const session=++cameraSession;
+  const code=$('#camCode').value;
+  while(session===cameraSession && location.hash==='#private'){
+    try {
+      const frame=await privateRequest('camera',code,{});
+      if(session!==cameraSession) return;
+      $('#camImage').src='data:image/jpeg;base64,'+frame.jpeg;
+      $('#camImage').hidden=false;
+      $('#camFaces').textContent=frame.faces==null?'':'Faces detected · '+frame.faces;
+    } catch(error) {
+      if(session===cameraSession){closeCamera();$('#camFaces').textContent=error.message}
+      return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
+};
 function privateState(state) {
+  $('#camStatus').textContent = state?.camera ? 'Capture active · Stop capture on iPad.' : 'Off · Start capture on iPad.';
+  $('#camTools').hidden=!state?.camera;
+  if(!state?.camera) closeCamera();
   $('#privateStatus').textContent = !state ? 'Disconnected' : state.secure ? 'HTTPS · Approve each service on iPad.' : 'Start HTTPS on iPad to enable these services.';
   const access = state?.database || 'Off';
   $('#dbStatus').textContent = access === 'Off' ? 'Off · Choose a database on iPad.' : access+' · Browse up to 50 records at a time.';

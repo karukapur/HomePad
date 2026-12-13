@@ -52,6 +52,7 @@ final class SecureTests: XCTestCase {
             while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
             XCTAssertEqual(String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), String(status))
         }
+        try await post("camera", "wrong", "{}", 423)
         let create = #"{"action":"create"}"#
         try await post("database", "wrong", create, 423)
         let key = Data(repeating: 1, count: 32)
