@@ -4,9 +4,9 @@ import Network
 import Security
 
 enum Credentials {
-    static func load(rotate: Bool = false, secure: Bool = false) throws -> String {
+    static func load(rotate: Bool = false, secure: Bool = false, database: Bool = false) throws -> String {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: secure ? "HomePad.https" : "HomePad.dashboard", kSecAttrAccount as String: "admin"]
+            kSecAttrService as String: database ? "HomePad.database" : secure ? "HomePad.https" : "HomePad.dashboard", kSecAttrAccount as String: "admin"]
         var read = query
         read[kSecReturnData as String] = true
         var result: CFTypeRef?
@@ -15,7 +15,7 @@ enum Credentials {
             return data.base64EncodedString()
         }
         guard status == errSecItemNotFound || status == errSecSuccess else { throw CocoaError(.fileReadNoPermission) }
-        var bytes = [UInt8](repeating: 0, count: 18)
+        var bytes = [UInt8](repeating: 0, count: database ? 32 : 18)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
             throw CocoaError(.fileWriteUnknown)
         }

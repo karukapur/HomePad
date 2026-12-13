@@ -52,3 +52,14 @@ GET /api/scripts returns running, optional scheduled job, remaining seconds and 
 The overview includes catalogue fields files, scripts, sites (running count) and interval (minutes). The browser combines these with bundled capability metadata. No package installation endpoint exists.
 
 Use authenticated POST /api/files/play?path=… with the file key and matching Origin. A supported nonempty file returns a playback ticket and media type. GET /api/files/stream?ticket=… accepts Basic login, the same socket peer and an active playback ticket. It returns 200 for full playback, 206 for a single byte range and 416 for invalid or unsatisfiable ranges. POST /api/files/unplay?ticket=… with the original file key and Origin releases the ticket. Playback tickets cannot download other files. Existing download tickets remain single-use.
+
+## HTTPS private services
+
+Use POST /api/v1/database with the HTTPS admin credentials, exact Origin including port, X-HomePad-Code from the iPad and a JSON body with Content-Length. No query or chunked bodies. One request at a time. 423 means locked, 403 denied, 409 busy, 400 invalid or unreadable, 413 over quota. Never transmit these codes to HTTP.
+
+The local grant selects exactly one name and read-only or read/write access for 30 minutes. Choose lowercase ASCII letters, digits and hyphens, 1–32 bytes. At most 16 databases of 512 KiB SQLite images. No arbitrary SQL, PostgreSQL protocol or administrative tables.
+
+* Send `{"action":"create"}` once and `{"action":"schema"}` to inspect the records table.
+* `{"action":"put","records":{"city":"Pune","room":"office"}}` atomically replaces up to 64 string values. Keys require 1–128 UTF-8 bytes and values allow up to 4096. No NUL characters.
+* `{"action":"list"}` returns bytes on disk and up to 50 [key,value] rows. Supply key to continue after it. Use action get or delete with key for one row.
+* `{"action":"backup"}` returns archive as Base64. POST that object with an additional action of restore to replace the same named database under the same device key. Keep a separate recovery plan for loss of that key. Backups are encrypted and device-bound.

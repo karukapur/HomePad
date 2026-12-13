@@ -28,6 +28,8 @@ struct ControlPanel: View {
     @State private var identity: SecIdentity?
     @State private var passphrase = ""
     @State private var importIdentity = false
+    @State private var dbName = "notes"
+    @State private var readOnly = true
     @State private var attempts = 0
     private var host: String? { secure && tunnelOnly ? wifi.tunnel : wifi.ip }
 
@@ -138,6 +140,26 @@ struct ControlPanel: View {
                     }
                 }
                 if service.active != nil {
+                    if service.active?.secure == true {
+                        Section("SQLite · encrypted storage") {
+                            if let code = service.codes[.database] {
+                                Text(dbName + (readOnly ? " · Read only" : " · Read and write"))
+                                if phase == .active { Text(code).monospaced() }
+                                Button("Stop database access", role: .destructive) { service.disable(.database) }
+                            } else {
+                                TextField("Database name", text: $dbName).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                Toggle("Read only", isOn: $readOnly)
+                                Text("Use 1–32 lowercase letters, digits or hyphens. Allow writes to create or restore a database. Backups require this device’s key.")
+                                Button("Allow database for 30 minutes") {
+                                    do {
+                                        let key = try Credentials.load(database: true)
+                                        try service.enableDatabase(name: dbName, readOnly: readOnly, key: Data(base64Encoded: key) ?? Data())
+                                        message = ""
+                                    } catch { message = "Check the database name and Keychain." }
+                                }
+                            }
+                        }
+                    }
                     Section("Personal NAS") {
                         if let code = service.fileCode {
                             Text(shareLabel)

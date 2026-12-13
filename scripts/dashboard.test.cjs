@@ -49,9 +49,15 @@ test('dashboard scripts render and clear stale service state on disconnect', asy
     assert.match(node('#modApps').innerHTML,/Unavailable/);
     assert.doesNotMatch(node('#modApps').innerHTML,/<a /);
   }
+  vm.runInContext("privateState({secure:true,database:'Read only'})",context);
+  assert.equal(node('#dbTools').hidden,false);
+  assert.equal(node('#dbWrites').disabled,true);
+  node('#dbCode').value='fixture';
   context.fetch=async()=>({ok:false});
   await vm.runInContext('refresh()',context);
   assert.equal(node('#health').textContent,'Disconnected');
+  assert.equal(node('#dbCode').value,'');
+  assert.equal(node('#dbTools').hidden,true);
   assert.equal(node('#stats').innerHTML,'');
   assert.equal(node('#modApps').innerHTML,'');
   assert.equal(node('#fRows').innerHTML,'');

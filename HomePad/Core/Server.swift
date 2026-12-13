@@ -64,6 +64,7 @@ public struct Listener: Equatable {
         budget.check(peer: peer, valid: valid, now: ProcessInfo.processInfo.systemUptime)
     }
     public func pressure() {
+        for feature in Feature.allCases { disable(feature) }
         scripts.stop()
         record("Memory pressure · stopped script work")
     }
@@ -85,6 +86,73 @@ public struct Listener: Equatable {
         return await scripts.handle(request, origin: active.url)
     }
 
+    public enum Feature: String, CaseIterable {
+        case database
+        var label: String {
+            switch self {
+            case .database: return "SQLite"
+            }
+        }
+    }
+    private let databases: Database
+    private var databaseGrant: (name: String, readOnly: Bool, key: SymmetricKey)?
+    @Published public private(set) var codes = [Feature: String]()
+    private var expirations = [Feature: Task<Void, Never>]()
+    private var busyFeatures = Set<Feature>()
+
+    public func enableDatabase(name: String, readOnly: Bool, key: Data) throws {
+        guard active?.secure == true, Database.valid(name), key.count == 32 else { throw Database.Failure.invalid }
+        disable(.database)
+        databaseGrant = (name, readOnly, SymmetricKey(data: key))
+        grant(.database)
+    }
+
+    private func grant(_ feature: Feature) {
+        codes[feature] = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0.prefix(12)).base64EncodedString() }
+        record(feature.label + " enabled for 30 minutes")
+        expirations[feature] = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1800)) } catch { return }
+            self?.disable(feature)
+        }
+    }
+
+    public func disable(_ feature: Feature) {
+        expirations.removeValue(forKey: feature)?.cancel()
+        if feature == .database { databaseGrant = nil }
+        if codes.removeValue(forKey: feature) != nil { record(feature.label + " disabled") }
+    }
+
+    private func advanced(_ request: HTTPRequest, ticket: Int) async -> HTTPResponse {
+        func reject(_ status: HTTPStatusCode) -> HTTPResponse {
+            HTTPResponse(statusCode: status, headers: [.connection: "close", .cacheControl: "no-store"] as HTTPHeaders)
+        }
+        guard ticket == generation, let active, active.secure,
+              let feature = Feature(rawValue: String(request.path.dropFirst("/api/v1/".count))),
+              let code = codes[feature] else { return reject(.locked) }
+        guard request.method == .POST, request.headers[HTTPHeader("Origin")] == active.url,
+              let supplied = request.headers[HTTPHeader("X-HomePad-Code")], supplied.utf8.count == 16,
+              SHA256.hash(data: Data(supplied.utf8)) == SHA256.hash(data: Data(code.utf8)) else { return reject(.forbidden) }
+        guard request.query.isEmpty, request.headers[.transferEncoding] == nil,
+              let length = Int(request.headers[.contentLength] ?? ""), (1...720000).contains(length) else { return reject(.badRequest) }
+        guard busyFeatures.insert(feature).inserted else { return reject(.conflict) }
+        defer { busyFeatures.remove(feature) }
+        guard let body = try? await request.bodyData, body.count == length,
+              codes[feature] == code, ticket == generation else { return reject(.locked) }
+        do {
+            let data: Data
+            switch feature {
+            case .database:
+                guard let grant = databaseGrant else { return reject(.locked) }
+                data = try await databases.execute(body, name: grant.name, readOnly: grant.readOnly, secret: grant.key)
+            }
+            guard codes[feature] == code, ticket == generation else { return reject(.locked) }
+            return HTTPResponse(statusCode: .ok, headers: [.contentType: "application/json", .cacheControl: "no-store",
+                HTTPHeader("X-Content-Type-Options"): "nosniff"] as HTTPHeaders, body: data)
+        } catch Database.Failure.denied { return reject(.forbidden) }
+        catch Database.Failure.full { return reject(.payloadTooLarge) }
+        catch { return reject(.badRequest) }
+    }
+
     private let sites: Websites
     public convenience init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -92,6 +160,7 @@ public struct Listener: Equatable {
     }
 
     init(siteDirectory: URL) {
+        databases = Database(siteDirectory.deletingLastPathComponent().appendingPathComponent("HomePad Databases"))
         sites = Websites(base: siteDirectory)
         sites.onRunningChange = { [weak self] count in self?.runningSites = count }
     }
@@ -155,6 +224,7 @@ public struct Listener: Equatable {
         generation += 1
         gateway?.stop()
         gateway = nil
+        for feature in Feature.allCases { disable(feature) }
         scripts.disable()
         deviceSample = nil
         desired = nil
@@ -215,6 +285,9 @@ public struct Listener: Equatable {
             guard valid else {
                 return HTTPResponse(statusCode: .unauthorized, headers: [HTTPHeader("WWW-Authenticate"): "Basic realm=\"HomePad\""] as HTTPHeaders)
             }
+            if request.path.hasPrefix("/api/v1/") {
+                return await self?.advanced(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
+            }
             if request.path == "/api/scripts" {
                 return await self?.scriptRequest(request, ticket: ticket) ?? HTTPResponse(statusCode: .serviceUnavailable)
             }
@@ -237,6 +310,7 @@ public struct Listener: Equatable {
             if generation == ticket {
                 gateway?.stop()
                 gateway = nil
+                for feature in Feature.allCases { disable(feature) }
                 scripts.disable()
                 deviceSample = nil
                 active = nil
@@ -280,6 +354,10 @@ public struct Listener: Equatable {
             return HTTPResponse(statusCode: .ok, headers: headers, body: html)
         }
         var services = [["name": name, "state": "running", "id": id]] + sites.services()
+        for feature in Feature.allCases where codes[feature] != nil {
+            services.append(["name": feature.label, "state": "ready", "id": feature.rawValue,
+                "backend": "native", "endpoint": "/api/v1/" + feature.rawValue, "security": "HTTPS + local grant"])
+        }
         if scripts.code != nil {
             services.append(["name": "Scripts", "state": scripts.running ? "running" : scripts.interval > 0 ? "scheduled" : "ready", "id": "scripts"])
         }
@@ -294,6 +372,7 @@ public struct Listener: Equatable {
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [
+                    "secure": active.secure, "database": codes[.database] == nil ? "Off" : databaseGrant?.readOnly == true ? "Read only" : "Read and write",
                     "files": fileMode, "sites": runningSites, "interval": scripts.interval,
                     "scripts": scripts.code == nil ? "Off" : scripts.running ? "Running" : "Ready"
                 ]

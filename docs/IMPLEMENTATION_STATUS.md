@@ -7,3 +7,4 @@ Baseline and Linux spike in UPSTREAM_AUDIT. Reuse choices and revisions in REUSE
 * SSH and SFTP pending. Validate Citadel server callbacks and dependency terms before integrating authorized keys, scoped FileStore and channel cancellation. No shell.
 * Linux host spike only. See audit for returnable guest teardown, licensing and sandbox work. No on-device runtime, package handling, guest services or Linux databases.
 * Clustering pending. Establish revocable mutual TLS before advertising nodes or dispatching jobs. Require two devices for pairing, scheduling, cancellation, partition and reconnect tests. No pooled memory or RPC.
+* Database implemented for small SQLite records. Host tests exercised parameter binding, encrypted restart, backup restore, corruption and grant enforcement. Check Keychain persistence and Data Protection on iPad. Arbitrary schemas, larger databases and wire protocols remain open.

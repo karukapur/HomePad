@@ -1248,6 +1248,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <div class="ng solo"><div class="ng-items"><a href="#files" data-tab="files"><svg class="i"><use href="#i-folder"/></svg><span class="nav-label">Files</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a title="Websites" href="#deploys" data-tab="deploys"><svg class="i"><use href="#i-deploy"/></svg><span class="nav-label">Websites</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a title="Scripts" href="#scripts" data-tab="scripts"><svg class="i"><use href="#i-terminal"/></svg><span class="nav-label">Scripts</span></a></div></div>
+<div class="ng solo"><div class="ng-items"><a href="#private" data-tab="private"><svg class="i"><use href="#i-modules"/></svg><span class="nav-label">Private services</span></a></div></div>
 <div class="ng solo"><div class="ng-items"><a href="#logs" data-tab="logs"><svg class="i"><use href="#i-menu"/></svg><span class="nav-label">Server logs</span></a></div></div>
 </nav></aside>
   <header class="top">
@@ -1260,6 +1261,31 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
 <div class="page-head"><div><h1>Overview</h1><div class="sub" id="ovSub"></div></div></div>
 <div class="stats" id="stats"></div>
 <h2>Services</h2><div class="card pad row" id="service"></div>
+</section>
+<section data-view="private" hidden>
+  <div class="page-head"><div><h1>Private services</h1><div class="sub" id="privateStatus">Checking transport…</div></div></div>
+  <div class="card pad">
+    <h2>SQLite databases</h2><p id="dbStatus"></p>
+    <div id="dbTools" hidden>
+      <div class="catalogueTools">
+        <input type="password" autocomplete="off" id="dbCode" aria-label="Database code" placeholder="Database code from iPad">
+        <select id="dbAction" aria-label="Operation">
+          <option value="list">Browse after key</option><option value="get">Find key</option><option value="schema">Schema</option>
+          <option value="backup">Export encrypted backup</option>
+          <optgroup id="dbWrites" label="Changes">
+            <option value="create">Create database</option><option value="put">Save record</option>
+            <option value="delete">Delete record</option><option value="restore">Restore backup</option>
+          </optgroup>
+        </select>
+        <input id="dbKey" aria-label="Key" placeholder="Key (optional for browse)" maxlength="128">
+        <input id="dbValue" aria-label="Value" placeholder="Value for save" maxlength="4096">
+        <input type="file" id="dbImport" aria-label="Encrypted backup" hidden>
+        <button class="btn" id="dbRun">Run</button>
+        <button class="btn ghost" id="dbClear">Clear</button>
+      </div>
+      <pre id="dbResult" role="status" style="overflow:auto;max-height:24rem"></pre>
+    </div>
+  </div>
 </section>
 <section data-view="catalogue" hidden>
   <div class="page-head"><div><h1>App catalogue</h1><div class="sub">Explore services and check what this iPad can run.</div></div></div>
@@ -1402,7 +1428,7 @@ function menu(open) {
 $('#navToggle').onclick = () => menu(true);
 $('#navClose').onclick = $('#navBackdrop').onclick = () => menu(false);
 function navigate() {
-  const tab = location.hash === '#catalogue' ? 'catalogue' : location.hash === '#scripts' ? 'scripts' : location.hash === '#deploys' ? 'deploys' : location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
+  const tab = location.hash === '#private' ? 'private' : location.hash === '#catalogue' ? 'catalogue' : location.hash === '#scripts' ? 'scripts' : location.hash === '#deploys' ? 'deploys' : location.hash === '#files' ? 'files' : location.hash === '#logs' ? 'logs' : 'overview';
   document.querySelectorAll('[data-view]').forEach(el => el.hidden = el.dataset.view !== tab);
   document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current',el.dataset.tab === tab ? 'page':'false'));
   menu(false);
@@ -1425,10 +1451,10 @@ function catalogueEntries(state) {
     ['Device commands','Native','Check storage, system information and server uptime.', 'scripts',state.scripts,'terminal'],
     ['Scheduled runs','Native','Repeat a command or script while HomePad stays open.', 'scripts',
       state.interval?'Every '+state.interval+' min':state.scripts==='Off'?'Off':'No schedule','terminal'],
-    ['Tailscale','External integration','Requires a separate VPN app. HomePad supports local Wi-Fi only.'],
+    ['Tailscale','External integration','Connect in the official app, then select HTTPS and VPN address only on iPad. Verify access from your approved peer.'],
     ['Linux','Emulated','Would require an interpreter and a guest image. No emulator is bundled.'],
     ['Local language models','Experimental','Under evaluation. No model or inference engine is installed.'],
-    ['Database server','Unsupported','No network database listener is installed.'],
+    ['SQLite databases','Native','Encrypted records, schema and backups. Requires HTTPS and local approval.', 'private',state.database || 'Off','modules'],
     ['Multi-device management','Unsupported','Manage each iPad separately. Cluster pairing is unavailable.'],
     ['SSH and SFTP','Unsupported','No SSH server is bundled. Use Files for local transfers.'],
     ['Homedroid Desktop','Unsupported','Pairing, webcam streaming and desktop macros are unavailable.'],
@@ -1457,7 +1483,53 @@ function drawCatalogue() {
     </article>`).join('');
 }
 $('#catalogueSearch').oninput = $('#catalogueFilter').onchange = drawCatalogue;
+async function privateRequest(feature, code, body) {
+  const response = await fetch('/api/v1/'+feature,{method:'POST',cache:'no-store',signal:AbortSignal.timeout(15000),
+    headers:{'Content-Type':'application/json','X-HomePad-Code':code},body:JSON.stringify(body)});
+  if (!response.ok) throw Error(({403:'Check code and permissions.',409:'Busy. Try again.',413:'Storage limit reached.',423:'Enable on iPad.'})[response.status] || 'Check the operation, name and input.');
+  return response.json();
+}
+function clearDatabase() {
+  for(const id of ['dbCode','dbKey','dbValue','dbImport']) $('#'+id).value='';
+  $('#dbResult').textContent='';
+}
+function privateState(state) {
+  $('#privateStatus').textContent = !state ? 'Disconnected' : state.secure ? 'HTTPS · Approve each service on iPad.' : 'Start HTTPS on iPad to enable these services.';
+  const access = state?.database || 'Off';
+  $('#dbStatus').textContent = access === 'Off' ? 'Off · Choose a database on iPad.' : access+' · Browse up to 50 records at a time.';
+  $('#dbTools').hidden = access === 'Off';
+  $('#dbWrites').disabled = access !== 'Read and write';
+  if (access === 'Off') clearDatabase();
+}
+$('#dbClear').onclick = clearDatabase;
+$('#dbAction').onchange = () => { $('#dbImport').hidden = $('#dbAction').value !== 'restore' };
+$('#dbRun').onclick = async () => {
+  const action=$('#dbAction').value, key=$('#dbKey').value, code=$('#dbCode').value;
+  const payload={action};
+  if (key) payload.key=key;
+  if (action==='put') payload.records={[key]:$('#dbValue').value};
+  if (['restore','delete'].includes(action) && !confirm(action==='restore'?'Replace this database with the selected backup?':'Delete this record?')) return;
+  $('#dbRun').disabled=true;
+  try {
+    if(action==='restore'){
+      const file=$('#dbImport').files[0];
+      if(!file || file.size>720000) throw Error('Select an encrypted HomePad backup.');
+      payload.archive=JSON.parse(await file.text()).archive;
+    }
+    const result = await privateRequest('database',code,payload);
+    if(code!==$('#dbCode').value) return;
+    if(action==='backup'){
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(result)],{type:'application/json'}));
+      link.download='homepad-backup.json'; link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+      $('#dbResult').textContent='Encrypted backup exported.';
+    } else $('#dbResult').textContent=JSON.stringify(result,null,2);
+  } catch(error) { $('#dbResult').textContent=error.message }
+  finally { $('#dbRun').disabled=false }
+};
 function renderOverview(d) {
+  privateState(d.catalogue);
   if (d.catalogue && Object.keys(d.catalogue).some(k=>catalogueState?.[k]!==d.catalogue[k])) {
     catalogueState = d.catalogue;
     drawCatalogue();
@@ -1482,6 +1554,7 @@ async function refresh() {
     renderOverview(await response.json());
     if (scriptKey) scriptRequest(undefined,true);
   } catch {
+    privateState(null);
     catalogueState = null;
     drawCatalogue();
     $('#health').textContent = 'Disconnected';
