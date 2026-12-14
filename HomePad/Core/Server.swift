@@ -138,10 +138,11 @@ public struct Listener: Equatable {
         }
     }
     @Published public private(set) var certificateHash = ""
-    @Published public private(set) var nodeAddress = ""
+    public var workerAddresses: [String] { nodes.map { $0.endpoint.url } }
+    public var nodeAddress: String { workerAddresses.joined(separator: ", ") }
     @Published public private(set) var lastWorker = ""
     public var workerCount: Int { nodes.count }
-    private var nodes: [Worker] = []
+    @Published private var nodes: [Worker] = []
     private var poolDigest: String?
     private var poolRevision = UUID()
     private var cursor = 0
@@ -165,10 +166,24 @@ public struct Listener: Equatable {
               let result = json["result"] as? [String: Any], let digest = result["sha256"] as? String,
               digest.count == 64, digest.allSatisfy(\.isHexDigit),
               poolDigest == nil || poolDigest == digest else { throw URLError(.cannotParseResponse) }
-        poolRevision = UUID()
         nodes.append(worker)
         poolDigest = digest
-        nodeAddress = nodes.map { $0.endpoint.url }.joined(separator: ", ")
+        refreshMembership()
+    }
+
+    public func removeWorker(address: String) {
+        guard let index = nodes.firstIndex(where: { $0.endpoint.url == address }) else { return }
+        if nodes.count == 1 {
+            disable(.node)
+            return
+        }
+        remoteJob?.cancel()
+        nodes.remove(at: index)
+        refreshMembership()
+    }
+
+    private func refreshMembership() {
+        poolRevision = UUID()
         cursor = 0
         lastWorker = ""
         grant(.node)
@@ -449,7 +464,6 @@ public struct Listener: Equatable {
             poolRevision = UUID()
             poolDigest = nil
             lastWorker = ""
-            nodeAddress = ""
         }
         if feature == .predict {
             disable(.worker)

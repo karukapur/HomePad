@@ -36,3 +36,7 @@ Run `HP_SOAK_SECONDS=3600 sh scripts/test-https.sh --filter SecureTests.testHTTP
 Host sample 124.33 s, 28 cycles, 560 predictions, peak reported thermal nominal. Resident bytes after four cycles 37044224, maximum 40026112, end 38469632. The 64 MiB growth guard is a regression tripwire. It cannot rule out leaks. No simulated path switch or physical memory warning. Run hours-long Instruments Allocations and Leaks on hardware and interrupt Wi-Fi independently.
 
 2026-12-14 · TelemetryTests.testSampler. Debug macOS host, 10,000 sequential process reads, UUID/date, delta computation and bounded history appends averaged 3.05 µs per sample on one run. Synthetic zero traffic. Excludes iOS headroom, UI, scheduling, transport, storage and rendering. Measure on-device energy and frame time separately.
+
+### Extended host recovery run, December 14
+
+The earlier pre-redesign host process completed 601.87 seconds, 135 listener cycles and 2,700 authenticated predictions with zero XCTest failures. Peak sampled thermal state was nominal. RSS after warmup, maximum and end were 40,992,768, 41,500,672 and 39,632,896 bytes. These are macOS process measurements. They do not measure iPad UI memory or exclude slow leaks. The separate updated UI checkout at 9adb48b with the per-worker change passed the 10,000-observation telemetry test at 2.62 µs per sample.
