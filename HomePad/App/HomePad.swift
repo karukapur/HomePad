@@ -117,6 +117,19 @@ struct ControlPanel: View {
     private var tls: Bool { service.active?.secure == true }
 
     private var serverActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) {
+                serverDetails.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
+                serverControl.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                serverDetails
+                serverControl.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }.buttonStyle(.borderless)
+    }
+
+    private var serverDetails: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let active = service.active {
                 Label("Running · " + service.remoteStatus, systemImage: "checkmark.circle.fill")
@@ -138,35 +151,34 @@ struct ControlPanel: View {
                 if spec == nil { Text("Check the network, approved client and port in Remote Access.") }
                 else if secure && (identity == nil || simpleLogin) { Text("Import an identity and turn off the admin password shortcut.") }
             }
-            serverButtons
+            HStack(spacing: 16) {
+                if service.active != nil {
+                    Button("Server mode") { mode = true }.frame(minHeight: 44)
+                        .accessibilityHint("Keeps the display awake in the foreground")
+                }
+                if page != .remote { Button("Remote access") { selection = .remote }.frame(minHeight: 44) }
+            }
             Group {
                 if !(service.active?.secure ?? secure) { Text("Unencrypted HTTP · use only on isolated development Wi-Fi.") }
                 if simpleLogin { Text("Weak browser password shortcut enabled in Security.") }
                 if service.runningSites > 0 { Text("Websites are public on the LAN.") }
             }.foregroundStyle(.orange).font(.footnote)
-        }.buttonStyle(.borderless)
+        }
     }
 
-    @ViewBuilder private var serverButtons: some View {
+    @ViewBuilder private var serverControl: some View {
         if service.active != nil {
             CircularHoldButton(title: "Stop server", icon: "stop.fill", style: .stop,
-                               isExecuting: busy, confirmationAction: stopManually)
+                               isExecuting: busy, trailingDial: true, confirmationAction: stopManually)
         } else {
             CircularHoldButton(title: "Start server", icon: "play.fill", style: .start,
                                isEnabled: spec != nil && (!secure || (!simpleLogin && identity != nil)),
-                               isExecuting: busy) {
+                               isExecuting: busy, trailingDial: true) {
                 guard service.active == nil, !busy else { return }
                 wanted = true
                 attempts = 0
                 await start()
             }.id(spec?.url)
-        }
-        HStack(spacing: 16) {
-            if service.active != nil {
-                Button("Server mode") { mode = true }.frame(minHeight: 44)
-                    .accessibilityHint("Keeps the display awake in the foreground")
-            }
-            if page != .remote { Button("Remote access") { selection = .remote }.frame(minHeight: 44) }
         }
     }
 

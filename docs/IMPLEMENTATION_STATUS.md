@@ -71,3 +71,9 @@ After the fix the full host suite passed 20 XCTest cases including Chrome and sy
 CircularHoldButton uses SwiftUI continuous long press, monotonic progress, a five-second default, busy gating and a separate focusable confirmation dialog. Integrated manual dashboard start, stop, restart, Security stop and revoke, model unload, cluster disconnection and worker removal, permanent hosted file deletion and replacement from encrypted backup. Existing service methods retain authorization and lifecycle ownership. There is no separate native database deletion or global clear command. Immediate camera shutdown, automatic restoration and safety stops remain independent.
 
 Unsigned generic iOS build passed. Signed combined variant installed and launched on the connected iPad. The host regression run passed 20 XCTest cases, two dashboard tests and four Python checks. These host suites do not exercise SwiftUI touch input. No available simulator. Pending touch timing, cancellation, keyboard, VoiceOver, haptics and Dynamic Type checks are in COMPATIBILITY_MATRIX.
+
+### Server tile layout · December 14
+
+The shared server tile keeps status, navigation and warnings together, with the start or stop circle at the trailing edge. ViewThatFits stacks the control below the details when space is limited. The caption reserves room for the holding instruction to prevent a layout change during confirmation. Other hold controls retain their original order.
+
+Physical landscape Overview screenshots at 2388 × 1668 with the dashboard stopped measured 453 pixels before and 301 after, matching the 301-pixel tile before the hold control was introduced. Local comparison images remain under ignored .build/tile-review. No server was started for the layout check. Unsigned iOS build, 20 host XCTest cases and two Node tests passed. Narrow widths, larger Dynamic Type and the running state still need hands-on review.
