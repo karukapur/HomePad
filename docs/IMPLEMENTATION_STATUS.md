@@ -34,3 +34,12 @@ Physical Keychain and SQLite checks passed in the signed DEBUG harness. See SECU
 Combined development variant with MLX, llama.cpp and LinuxRunner signed and launched. Keychain, scalar MLX, SQLite, Linux, Core ML and synthetic Vision tests passed together. The pretrained timing and live camera measurements are from separate runs. The Tailscale app is installed on the iPad. Local protocol tests of scripts/check-tailnet.py are separate from physical tailnet verification. A second connected client on cellular and certificate trust are required. See README. No public distribution.
 
 2026-12-14 checkpoint. The cellular client address was supplied privately. The Mac did not have a connected iPad or Android debugging session at the check. No separate-network result yet. The Python client passed three local tests including a real TLS handshake over a socket pair with a temporary certificate. Mismatched IP failed before any application data, and the matching IP reached the synthetic HTTP responder. Base IPA f0dfd59 passed SHA-256 verification. Base host suite passed 16 cases. Signed combined build relaunched without the temporary lab harness.
+
+### Native management · 2026-12-14
+
+Baseline unsigned generic iOS build, 17 host tests with synthetic GGUF and two Node tests passed. No installed simulator runtime. Control inventory and migration from ControlPanel to a two-column split view (iPadOS 16):
+
+* Overview and Remote Access use Listener, WiFi and DashboardService for start/stop, awake mode, port, client, PKCS#12, VPN candidate/refresh and restore. Remote Access keeps SSHControls and its command, key, SFTP and write grants. Security keeps Keychain reveal/rotate and login shortcut.
+* Storage keeps folder picker, read/write or scoped read-only grant, code reveal, NAS revoke and website shutdown. Scripts keeps MicroPython grant, reveal, last run and schedule cancellation.
+* HTTPS gates SQLite name/mode/grant, fixed Linux probe, ModelControls (demo, import, digest, compute, context, cancellation and unload), WorkerControls (worker grant, pairing, endpoint removal and rotation) and CameraControls (orientation, front, HD, fps, Vision and revoke). Global camera stop remains available. Existing service owns all grants.
+* General contains Services and System Monitor. Administration contains Security, Logs and Diagnostics and Settings. Next verify navigation on hardware and finish instrumentation.

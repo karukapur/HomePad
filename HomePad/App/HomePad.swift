@@ -68,158 +68,258 @@ struct ControlPanel: View {
         Task { await service.stop() }
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Dashboard service") {
-                    LabeledContent("Wi-Fi", value: wifi.ip ?? "Unavailable")
-                    Group {
-                        Toggle("HTTPS · one approved client", isOn: $secure)
-                        if secure {
-                            SecureField("PKCS#12 password", text: $passphrase)
-                            Button(identity == nil ? "Import server identity" : "Replace server identity") { importIdentity = true }
-                                .disabled(passphrase.isEmpty)
-                                .fileImporter(isPresented: $importIdentity, allowedContentTypes: [.data]) { result in
-                                    defer { passphrase = "" }
-                                    do { identity = try ServerIdentity.load(result.get(), password: passphrase); message = "" }
-                                    catch { identity = nil; message = "Check your PKCS#12 file and password." }
-                                }
-                            Toggle("VPN address only", isOn: $tunnelOnly)
-                            if tunnelOnly {
-                                LabeledContent("Tunnel candidate", value: wifi.tunnel ?? "None")
-                                Button("Refresh tunnel address") { wifi.refreshTunnel() }
-                                Text("Connect both devices in the official Tailscale app. Match this address to your iPad there. Enter the other device’s tailnet IPv4 below. Restrict access in your tailnet policy. An address alone cannot verify Tailscale or reachability. Website publishing is LAN only.")
-                            }
-                            Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below and turn off the admin password shortcut. Reimport after relaunch.")
-                            Toggle("Restore wanted dashboard after identity import", isOn: $restore)
+    @State private var selection: Page? = .overview
+    private var page: Page { selection ?? .overview }
+    private var tls: Bool { service.active?.secure == true }
+
+    @ViewBuilder private var serverActions: some View {
+        if let active = service.active {
+            LabeledContent(Listener.isSharedAddress(active.ip) ? "Tunnel" : "Local", value: active.url)
+            if let url = URL(string: active.url) {
+                Button("Copy address") { UIPasteboard.general.url = url }
+                ShareLink(item: url)
+            }
+            Button("Stop server", role: .destructive) { wanted = false; stop() }
+            Toggle("Server mode · keep screen awake", isOn: $mode)
+        } else {
+            Button(busy ? "Starting…" : "Start server") {
+                wanted = true
+                attempts = 0
+                start()
+            }.disabled(busy || spec == nil || (secure && (simpleLogin || identity == nil)))
+            if spec == nil { Text("Check the Wi-Fi and client IPv4 addresses and use a port from 1024 to 65535.") }
+        }
+        if !secure { Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary) }
+    }
+
+    @ViewBuilder private var remote: some View {
+        Section("Dashboard service") {
+            LabeledContent("Wi-Fi", value: wifi.ip ?? "Unavailable")
+            Group {
+                Toggle("HTTPS · one approved client", isOn: $secure)
+                if secure {
+                    SecureField("PKCS#12 password", text: $passphrase)
+                    Button(identity == nil ? "Import server identity" : "Replace server identity") { importIdentity = true }
+                        .disabled(passphrase.isEmpty)
+                        .fileImporter(isPresented: $importIdentity, allowedContentTypes: [.data]) { result in
+                            defer { passphrase = "" }
+                            do { identity = try ServerIdentity.load(result.get(), password: passphrase); message = "" }
+                            catch { identity = nil; message = "Check your PKCS#12 file and password." }
                         }
-                    }.disabled(busy || service.active != nil)
-                    HStack {
-                        Text("Port")
-                        TextField("1024–65535", text: $port).keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing).disabled(busy || service.active != nil)
+                    Toggle("VPN address only", isOn: $tunnelOnly)
+                    if tunnelOnly {
+                        LabeledContent("Tunnel candidate", value: wifi.tunnel ?? "None")
+                        Button("Refresh tunnel address") { wifi.refreshTunnel() }
+                        Text("Connect both devices in the official Tailscale app. Match this address to your iPad there. Enter the other device’s tailnet IPv4 below. Restrict access in your tailnet policy. An address alone cannot verify Tailscale or reachability. Website publishing is LAN only.")
                     }
-                    DisclosureGroup(client.isEmpty ? (secure ? "Dashboard access · client required" : "Dashboard access · Private LAN") : "Dashboard access · " + client) {
-                        TextField("Allowed client IPv4", text: $client)
-                            .keyboardType(.decimalPad).autocorrectionDisabled()
-                            .disabled(busy || service.active != nil)
-                        Text(secure ? "Enter the exact approved client address on the selected network. TLS and login are required." : "Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
-                    }
-                    if let active = service.active {
-                        Text(verbatim: active.url).font(.title2.monospaced()).textSelection(.enabled)
-                        Button("Stop server", role: .destructive) { wanted = false; stop() }
-                        Toggle("Server mode · keep screen awake", isOn: $mode)
-                    } else {
-                        Button(busy ? "Starting…" : "Start server") {
-                            wanted = true
-                            attempts = 0
-                            start()
-                        }.disabled(busy || spec == nil || (secure && (simpleLogin || identity == nil)))
-                        if spec == nil { Text("Check the Wi-Fi and client IPv4 addresses and use a port from 1024 to 65535.") }
-                    }
-                    if !message.isEmpty { Text(message).foregroundStyle(.orange) }
-                    if !secure { Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary) }
+                    Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below and turn off the admin password shortcut. Reimport after relaunch.")
+                    Toggle("Restore wanted dashboard after identity import", isOn: $restore)
                 }
-                Section("Browser login · admin") {
-                    Toggle("Use admin as password", isOn: $simpleLogin)
-                        .disabled(busy || service.active != nil)
-                        .onChange(of: simpleLogin) { _ in secret = "" }
-                    if simpleLogin {
-                        Text("Anyone who can reach the dashboard can guess this login. Use only on isolated Wi-Fi.").foregroundStyle(.orange)
-                    } else {
-                        Button(secret.isEmpty ? "Reveal password" : "Hide password") {
-                            do { secret = secret.isEmpty ? try Credentials.load(secure: secure) : "" }
-                            catch { message = "Keychain unavailable" }
-                        }
-                        if !secret.isEmpty && phase == .active { Text(secret).monospaced().textSelection(.enabled) }
-                        if service.active == nil {
-                            Button("Generate new password") {
-                                do { secret = try Credentials.load(rotate: true, secure: secure) }
-                                catch { message = "Keychain unavailable" }
-                            }.disabled(busy)
-                        }
-                    }
+            }.disabled(busy || service.active != nil)
+            HStack {
+                Text("Port")
+                TextField("1024–65535", text: $port).keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing).disabled(busy || service.active != nil)
+            }
+            DisclosureGroup(client.isEmpty ? (secure ? "Dashboard access · client required" : "Dashboard access · Private LAN") : "Dashboard access · " + client) {
+                TextField("Allowed client IPv4", text: $client)
+                    .keyboardType(.decimalPad).autocorrectionDisabled()
+                    .disabled(busy || service.active != nil)
+                Text(secure ? "Enter the exact approved client address on the selected network. TLS and login are required." : "Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
+            }
+            serverActions
+        }
+        if tls { SSHControls(service: service) }
+        else { Text("Restricted SSH and SFTP require a running HTTPS dashboard.") }
+    }
+
+    @ViewBuilder private var security: some View {
+        Section("Browser login · admin") {
+            Toggle("Use admin as password", isOn: $simpleLogin)
+                .disabled(busy || service.active != nil)
+                .onChange(of: simpleLogin) { _ in secret = "" }
+            if simpleLogin {
+                Text("Anyone who can reach the dashboard can guess this login. Use only on isolated Wi-Fi.").foregroundStyle(.orange)
+            } else {
+                Button(secret.isEmpty ? "Reveal password" : "Hide password") {
+                    do { secret = secret.isEmpty ? try Credentials.load(secure: secure) : "" }
+                    catch { message = "Keychain unavailable" }
                 }
-                if service.active != nil {
-                    if service.active?.secure == true {
-                        if !service.guestState.isEmpty {
-                            Section("LinuxRunner · interpreter diagnostic") {
-                                Text(service.guestState)
-                                if service.guestState == "Idle" {
-                                    Button("Run fixed Linux guest once") { Task { await service.runGuestCheck() } }
-                                    Text("Checks Linux uname and PID 1. No shell or network. Relaunch HomePad to repeat.")
-                                }
-                            }
-                        }
-                        ModelControls(service: service)
-                        WorkerControls(service: service)
-                        SSHControls(service: service)
-                        CameraControls(service: service)
-                        Section("SQLite · encrypted storage") {
-                            if let code = service.codes[.database] {
-                                Text(dbName + (readOnly ? " · Read only" : " · Read and write"))
-                                if phase == .active { Text(code).monospaced() }
-                                Button("Stop database access", role: .destructive) { service.disable(.database) }
-                            } else {
-                                TextField("Database name", text: $dbName).textInputAutocapitalization(.never).autocorrectionDisabled()
-                                Toggle("Read only", isOn: $readOnly)
-                                Text("Use 1–32 lowercase letters, digits or hyphens. Allow writes to create or restore a database. Backups require this device’s key.")
-                                Button("Allow database for 30 minutes") {
-                                    do {
-                                        let key = try Credentials.secret(service: "HomePad.database")
-                                        try service.enableDatabase(name: dbName, readOnly: readOnly, key: key)
-                                        message = ""
-                                    } catch { message = "Check the database name and Keychain." }
-                                }
-                            }
-                        }
-                    }
-                    Section("Personal NAS") {
-                        if let code = service.fileCode {
-                            Text(shareLabel)
-                            Button(showCode ? "Hide file code" : "Show file code") { showCode.toggle() }
-                            if showCode && phase == .active {
-                                Text(code).font(.title2.monospaced()).textSelection(.enabled)
-                            }
-                            Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
-                            Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
-                        } else {
-                            Text("HTTP exposes files and codes to network observers. Share test files only on isolated Wi-Fi. Anyone with the code and login can access the shared folder.")
-                            Button("Share HomePad Files · Read and write") { share() }
-                            Button("Choose folder · Read only") { choosing = true }
-                        }
-                    }
-                    Section("Websites") {
-                        LabeledContent("Running sites", value: String(service.runningSites))
-                        Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to your local network without a password, even after file sharing ends.")
-                        Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
-                            .disabled(service.runningSites == 0)
-                    }
-                    ScriptControls(scripts: service.scripts, enable: service.enableScripts)
-                }
-                Section("Device") {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        let d = snapshot()
-                        VStack(spacing: 10) {
-                            LabeledContent("Dashboard", value: service.active == nil ? "Offline" : "Running · \(service.uptime)s")
-                            LabeledContent("Battery", value: (d.battery.map { "\($0)%" } ?? "Unknown") + (d.charging.map { $0 ? " · Plugged in" : " · Unplugged" } ?? ""))
-                            LabeledContent("Thermal state", value: d.thermal)
-                            LabeledContent("Free space", value: d.storageFreeMb.map { "\($0) MiB" } ?? "Unavailable")
-                        }
-                    }
-                }
-                Section("Server logs") {
-                    ForEach(Array(service.logs.enumerated()), id: \.offset) { item in Text(item.element).font(.caption.monospaced()) }
+                if !secret.isEmpty && phase == .active { Text(secret).monospaced().textSelection(.enabled) }
+                if service.active == nil {
+                    Button("Generate new password") {
+                        do { secret = try Credentials.load(rotate: true, secure: secure) }
+                        catch { message = "Keychain unavailable" }
+                    }.disabled(busy)
                 }
             }
-            .navigationTitle("HomePad")
-            .safeAreaInset(edge: .top) {
-                if service.cameraStarting || service.codes[.camera] != nil {
-                    Button { service.disable(.camera) } label: {
-                        Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
-                            .frame(maxWidth: .infinity).padding(10)
-                    }.background(Color.red).foregroundStyle(.white).bold()
+        }
+        Section("Exposure") {
+            Text(service.active?.url ?? "Dashboard stopped")
+            Text(service.active?.allowedClient ?? "No active client restriction")
+            if tls {
+                Text("Certificate SHA-256")
+                Text(service.certificateHash).font(.caption.monospaced()).textSelection(.enabled)
+            }
+            Text("Browser authentication is checked per request. Stop the server to revoke grants and close connections.")
+            Button("Manage listeners and SSH keys") { selection = .remote }
+            if service.active != nil {
+                Button("Stop server and revoke access", role: .destructive) { wanted = false; stop() }
+            }
+        }
+    }
+
+    @ViewBuilder private var database: some View {
+        Section("SQLite · encrypted storage") {
+            if let code = service.codes[.database] {
+                Text(dbName + (readOnly ? " · Read only" : " · Read and write"))
+                if phase == .active { Text(code).monospaced() }
+                Button("Stop database access", role: .destructive) { service.disable(.database) }
+            } else {
+                TextField("Database name", text: $dbName).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Toggle("Read only", isOn: $readOnly)
+                Text("Use 1–32 lowercase letters, digits or hyphens. Allow writes to create or restore a database. Backups require this device’s key.")
+                Button("Allow database for 30 minutes") {
+                    do {
+                        let key = try Credentials.secret(service: "HomePad.database")
+                        try service.enableDatabase(name: dbName, readOnly: readOnly, key: key)
+                        message = ""
+                    } catch { message = "Check the database name and Keychain." }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private var storage: some View {
+        if service.active != nil {
+            Section("Personal NAS") {
+                if let code = service.fileCode {
+                    Text(shareLabel)
+                    Button(showCode ? "Hide file code" : "Show file code") { showCode.toggle() }
+                    if showCode && phase == .active {
+                        Text(code).font(.title2.monospaced()).textSelection(.enabled)
+                    }
+                    Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
+                    Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
+                } else {
+                    Text("HTTP exposes files and codes to network observers. Share test files only on isolated Wi-Fi. Anyone with the code and login can access the shared folder.")
+                    Button("Share HomePad Files · Read and write") { share() }
+                    Button("Choose folder · Read only") { choosing = true }
+                }
+            }
+            Section("Websites") {
+                LabeledContent("Running sites", value: String(service.runningSites))
+                Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to your local network without a password, even after file sharing ends.")
+                Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
+                    .disabled(service.runningSites == 0)
+            }
+        } else { Text("Start the dashboard to share files or host websites.") }
+    }
+
+    @ViewBuilder private var details: some View {
+        if !message.isEmpty { Text(message).foregroundStyle(.orange) }
+        if page.requiresTLS && !tls {
+            Section("HTTPS required") {
+                Text("Import an identity, approve one client and start the secure dashboard.")
+                Button("Configure remote access") { selection = .remote }
+            }
+        }
+        switch page {
+        case .overview:
+            Section(UIDevice.current.name) {
+                LabeledContent("Dashboard", value: service.active == nil ? "Stopped" : "Running")
+                serverActions
+                Button("Configure remote access") { selection = .remote }
+            }
+        case .services:
+            ForEach(Page.destinations, id: \.self) { item in
+                Button { selection = item } label: { Label(item.rawValue, systemImage: item.icon) }
+            }
+        case .monitor:
+            Section("Device") {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let d = snapshot()
+                    VStack(spacing: 10) {
+                        LabeledContent("Dashboard", value: service.active == nil ? "Offline" : "Running · \(service.uptime)s")
+                        LabeledContent("Battery", value: (d.battery.map { "\($0)%" } ?? "Unknown") + (d.charging.map { $0 ? " · Plugged in" : " · Unplugged" } ?? ""))
+                        LabeledContent("Thermal state", value: d.thermal)
+                        LabeledContent("Free space", value: d.storageFreeMb.map { "\($0) MiB" } ?? "Unavailable")
+                    }
+                }
+            }
+        case .storage: storage
+        case .remote: remote
+        case .security: security
+        case .database: if tls { database }
+        case .linux:
+            if service.guestState.isEmpty { Text("LinuxRunner is not included in this build.") }
+            else if tls {
+            Section("LinuxRunner · interpreter diagnostic") {
+                Text(service.guestState)
+                if service.guestState == "Idle" {
+                    Button("Run fixed Linux guest once") { Task { await service.runGuestCheck() } }
+                    Text("Checks Linux uname and PID 1. No shell or network. Relaunch HomePad to repeat.")
+                }
+            }
+            }
+            Text("Single-use diagnostic only. No distribution, persistent filesystem, apps, services or terminal.")
+        case .ai:
+            LabeledContent("Core ML", value: "Scalar models")
+            LabeledContent("MLX", value: DashboardService.mlxAvailable ? "Dense models" : "Not installed")
+            LabeledContent("llama.cpp", value: DashboardService.ggufAvailable ? "GGUF" : "Not installed")
+            Text("Compute preferences request acceleration. Actual hardware execution is unverified.")
+            if tls { ModelControls(service: service) }
+        case .cluster:
+            Text(service.active?.url ?? "Local node offline")
+            Text("Experimental scalar inference. Pairing checks the model and certificate. Availability is checked on request.")
+            if tls { WorkerControls(service: service) }
+        case .camera:
+            LabeledContent("Permission", value: cameraPermission)
+            if tls { CameraControls(service: service) }
+        case .scripts:
+            if service.active != nil { ScriptControls(scripts: service.scripts, enable: service.enableScripts) }
+            else { Text("Start the dashboard to enable MicroPython.") }
+        case .logs:
+            Section("Server logs") {
+                ForEach(Array(service.logs.enumerated()), id: \.offset) { item in Text(item.element).font(.caption.monospaced()) }
+            }
+        case .settings:
+            Text("HomePad runs in the foreground. Server mode keeps the display awake while serving.")
+            Button("Connection and restoration settings") { selection = .remote }
+            Button("Browser credentials") { selection = .security }
+        }
+    }
+
+    private var cameraPermission: String {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return "Allowed"
+        case .denied: return "Denied · change in Settings"
+        case .restricted: return "Restricted"
+        default: return "Not requested"
+        }
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                ForEach(Page.groups, id: \.title) { group in
+                    Section(group.title) {
+                        ForEach(group.items, id: \.self) { item in
+                            NavigationLink(value: item) { Label(item.rawValue, systemImage: item.icon) }
+                        }
+                    }
+                }
+            }.navigationTitle("HomePad")
+        } detail: {
+            Form { details }.id(page).navigationTitle(page.rawValue)
+        }
+        .onChange(of: selection) { _ in secret = ""; showCode = false; passphrase = ""; message = "" }
+        .safeAreaInset(edge: .top) {
+            if service.cameraStarting || service.codes[.camera] != nil {
+                Button { service.disable(.camera) } label: {
+                    Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
+                        .frame(maxWidth: .infinity).padding(10)
+                }.background(Color.red).foregroundStyle(.white).bold()
             }
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
