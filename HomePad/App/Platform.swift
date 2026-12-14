@@ -137,3 +137,42 @@ extension Credentials {
     }
 }
 #endif
+
+// Store a SecIdentity rather than retaining the import password or bundle.
+extension ServerIdentity {
+    private static let savedLabel = "HomePad.server.identity.v1"
+
+    static func remember(_ identity: SecIdentity) throws {
+        let attributes: [String: Any] = [
+            kSecValueRef as String: identity,
+            kSecAttrLabel as String: savedLabel,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        guard SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassIdentity, kSecAttrLabel as String: savedLabel]
+    }
+
+    static func remembered() throws -> SecIdentity? {
+        var read = query
+        read[kSecReturnRef as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(read as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let item, CFGetTypeID(item) == SecIdentityGetTypeID() else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        return (item as! SecIdentity)
+    }
+
+    static func forget() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+    }
+}

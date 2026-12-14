@@ -32,6 +32,7 @@ struct ControlPanel: View {
     @AppStorage("restoreDashboard") private var restore = false
     @AppStorage("wantedDashboard") private var wanted = false
     @State private var identity: SecIdentity?
+    @State private var savedIdentity = false
     @State private var passphrase = ""
     @State private var importIdentity = false
     @State private var dbName = "notes"
@@ -188,21 +189,41 @@ struct ControlPanel: View {
             Group {
                 Toggle("HTTPS · one approved client", isOn: $secure)
                 if secure {
-                    SecureField("PKCS#12 password", text: $passphrase)
-                    Button(identity == nil ? "Import server identity" : "Replace server identity") { importIdentity = true }
-                        .disabled(passphrase.isEmpty)
-                        .fileImporter(isPresented: $importIdentity, allowedContentTypes: [.data]) { result in
-                            defer { passphrase = "" }
-                            do { identity = try ServerIdentity.load(result.get(), password: passphrase); message = "" }
-                            catch { identity = nil; message = "Check your PKCS#12 file and password." }
+                    if savedIdentity {
+                        Label("Identity saved on this iPad", systemImage: "lock.shield")
+                        CircularHoldButton(title: "Forget saved identity", icon: "trash", style: .stop) {
+                            do {
+                                try ServerIdentity.forget()
+                                savedIdentity = false
+                                identity = nil
+                                wanted = false
+                            } catch { message = "Unable to remove the saved identity." }
                         }
+                    } else {
+                        SecureField("PKCS#12 password", text: $passphrase)
+                        Button(identity == nil ? "Import server identity" : "Replace server identity") { importIdentity = true }
+                            .disabled(passphrase.isEmpty)
+                            .fileImporter(isPresented: $importIdentity, allowedContentTypes: [.data]) { result in
+                                defer { passphrase = "" }
+                                do { identity = try ServerIdentity.load(result.get(), password: passphrase); message = "" }
+                                catch { identity = nil; message = "Check your PKCS#12 file and password." }
+                            }
+                        if let identity {
+                            Button("Remember identity on this iPad") {
+                                do {
+                                    try ServerIdentity.remember(identity)
+                                    savedIdentity = true
+                                } catch { message = "Could not save the identity in Keychain." }
+                            }
+                        }
+                    }
                     Toggle("VPN address only", isOn: $tunnelOnly)
                     if tunnelOnly {
                         LabeledContent("Tunnel candidate", value: wifi.tunnel ?? "None")
                         Button("Refresh tunnel address") { wifi.refreshTunnel() }
                         Text("Connect both devices in the official Tailscale app. Match this address to your iPad there. Enter the other device’s tailnet IPv4 below. Restrict access in your tailnet policy. An address alone cannot verify Tailscale or reachability. Website publishing is LAN only.")
                     }
-                    Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below and turn off the admin password shortcut. Reimport after relaunch.")
+                    Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below and turn off the admin password shortcut. Unsaved identities must be reimported after relaunch.")
                     Toggle("Restore wanted dashboard after identity import", isOn: $restore)
                 }
             }.disabled(busy || service.active != nil)
@@ -485,6 +506,12 @@ struct ControlPanel: View {
         }
         #endif
         .onAppear {
+                if identity == nil {
+                    do {
+                        identity = try ServerIdentity.remembered()
+                        savedIdentity = identity != nil
+                    } catch { message = "Unlock the iPad to access the saved identity." }
+                }
                 UIDevice.current.isBatteryMonitoringEnabled = true
                 if CommandLine.arguments.contains("--use-username-as-password") { simpleLogin = true }
             }

@@ -77,3 +77,9 @@ Unsigned generic iOS build passed. Signed combined variant installed and launche
 The shared server tile keeps status, navigation and warnings together, with the start or stop circle at the trailing edge. ViewThatFits stacks the control below the details when space is limited. The caption reserves room for the holding instruction to prevent a layout change during confirmation. Other hold controls retain their original order.
 
 Physical landscape Overview screenshots at 2388 × 1668 with the dashboard stopped measured 453 pixels before and 301 after, matching the 301-pixel tile before the hold control was introduced. Local comparison images remain under ignored .build/tile-review. No server was started for the layout check. Unsigned iOS build, 20 host XCTest cases and two Node tests passed. Narrow widths, larger Dynamic Type and the running state still need hands-on review.
+
+### HTTPS identity reuse · December 14
+
+Imported a unique PKCS#12 through an isolated USB setup build on the physical iPad. The setup removed temporary input files and confirmed that the Keychain identity had the expected leaf certificate. The normal signed app was reinstalled without provisioning code. Import remains session-only by default. Remember identity uses the local Keychain with unlocked, device-only accessibility. Forget saved identity is available while stopped. The browser needs its own trust setup. No credentials, private files or device addresses are part of the app or repository.
+
+Unsigned generic build and normal signed launch passed. The host suite passed 20 XCTest cases including Chrome and GGUF, two dashboard tests and four Python tests. Physical forgetting and replacement remain untested on the configured device.
