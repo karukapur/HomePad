@@ -41,3 +41,7 @@ The base target uses SwiftUI long press and TimelineView on iOS 16. Optional suc
 - Hold past five seconds without lifting. Expect one callback and no repeat. Try the disabled and executing previews. Neither should accept touch or alternate activation.
 - Activate the ellipsis with VoiceOver or Full Keyboard Access. Cancel once, then confirm once. Verify the action name and the absence of a hold requirement.
 - Check large text in a narrow split view. On a disposable listener verify start, stop and restart, including revocation. Use disposable data for file deletion and backup replacement.
+
+### Direct OnePlus Chrome trust after relaunch · December 14
+
+The normal signed app reopened the saved Keychain identity after the setup build was replaced. After manual start on the iPad, a TLS 1.3 probe routed through Android cellular validated the exact IP and CA and received 401 without credentials. Direct Android Chrome initially reported ERR_CERT_AUTHORITY_INVALID with an empty user CA list. Completing the approved public CA selection in Downloads populated User trusted certificates. Reopening the private services page in Chrome then presented the username and password challenge without a certificate warning or bypass. No passwords, camera grants or frames were collected. Authenticated camera viewing in Android remains a separate check.

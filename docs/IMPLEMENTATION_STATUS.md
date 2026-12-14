@@ -83,3 +83,5 @@ Physical landscape Overview screenshots at 2388 × 1668 with the dashboard stopp
 Imported a unique PKCS#12 through an isolated USB setup build on the physical iPad. The setup removed temporary input files and confirmed that the Keychain identity had the expected leaf certificate. The normal signed app was reinstalled without provisioning code. Import remains session-only by default. Remember identity uses the local Keychain with unlocked, device-only accessibility. Forget saved identity is available while stopped. The browser needs its own trust setup. No credentials, private files or device addresses are part of the app or repository.
 
 Unsigned generic build and normal signed launch passed. The host suite passed 20 XCTest cases including Chrome and GGUF, two dashboard tests and four Python tests. Physical forgetting and replacement remain untested on the configured device.
+
+Physical follow-up confirmed server identity reuse on manual start after reinstalling the normal build. Direct Chrome on Android cellular reached the HTTPS login prompt after installation of the public CA. See COMPATIBILITY_MATRIX. No live camera capture during setup.
