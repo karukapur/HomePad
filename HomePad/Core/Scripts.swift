@@ -15,7 +15,10 @@ import FlyingFox
         let state: String
         let output: String
     }
-    @Published public private(set) var code: String?
+    var accessChanged: ((Bool) -> Void)?
+    @Published public private(set) var code: String? {
+        didSet { if (oldValue == nil) != (code == nil) { accessChanged?(code != nil) } }
+    }
     @Published public private(set) var running = false
     @Published public private(set) var interval = 0
     @Published public private(set) var lastResult = ""

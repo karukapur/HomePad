@@ -133,23 +133,6 @@ struct Resources: View {
                 Label("Low battery · connect power", systemImage: "battery.25").foregroundStyle(.orange)
             }
         }
-        DiskView(monitor: monitor)
-        if !summary {
-            Section("HomePad process") {
-                LabeledContent("Peak sampled footprint", value: bytes(monitor.history.peak.map(Int.init)))
-                LabeledContent("Estimated app headroom", value: bytes(last?.process.headroom))
-                LabeledContent("Physical memory", value: bytes(Int(ProcessInfo.processInfo.physicalMemory)))
-                Text("CPU is normalized across \(ProcessInfo.processInfo.processorCount) logical cores. Device-wide CPU and used memory are unavailable. Memory warnings are events, not a continuous pressure reading.").font(.footnote)
-            }
-            Section("Dashboard traffic") {
-                LabeledContent("Network path", value: path)
-                LabeledContent("Requests", value: String(server.traffic.requests))
-                LabeledContent("HTTPS received", value: bytes(server.traffic.received))
-                LabeledContent("HTTPS sent", value: bytes(server.traffic.sent))
-                LabeledContent("Local inferences completed", value: String(server.traffic.inferences))
-                Text("HTTPS relay bytes exclude TLS overhead. HTTP, SSH and device-wide byte and socket counts are unavailable.").font(.footnote)
-            }
-        }
         Section(summary ? "Last 5 minutes" : "History") {
             if !summary {
                 Picker("Range", selection: $range) {
@@ -160,7 +143,7 @@ struct Resources: View {
                 }.pickerStyle(.segmented)
                 Text("Up to 1,920 samples since the latest start or stop.").font(.footnote)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 265), spacing: 24)], spacing: 24) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 24)], spacing: 24) {
                 graph("Process CPU", "%", data, \.cpu, .blue)
                 graph("Footprint", "MiB", data, \.memory, .purple)
                 if server.active?.secure == true {
@@ -181,6 +164,23 @@ struct Resources: View {
                 }
             }
         }
+        DiskView(monitor: monitor)
+        if !summary {
+            Section("HomePad process") {
+                LabeledContent("Peak sampled footprint", value: bytes(monitor.history.peak.map(Int.init)))
+                LabeledContent("Estimated app headroom", value: bytes(last?.process.headroom))
+                LabeledContent("Physical memory", value: bytes(Int(ProcessInfo.processInfo.physicalMemory)))
+                Text("CPU is normalized across \(ProcessInfo.processInfo.processorCount) logical cores. Device-wide CPU and used memory are unavailable. Memory warnings are events, not a continuous pressure reading.").font(.footnote)
+            }
+            Section("Dashboard traffic") {
+                LabeledContent("Network path", value: path)
+                LabeledContent("Requests", value: String(server.traffic.requests))
+                LabeledContent("HTTPS received", value: bytes(server.traffic.received))
+                LabeledContent("HTTPS sent", value: bytes(server.traffic.sent))
+                LabeledContent("Local inferences completed", value: String(server.traffic.inferences))
+                Text("HTTPS relay bytes exclude TLS overhead. HTTP, SSH and device-wide byte and socket counts are unavailable.").font(.footnote)
+            }
+        }
     }
 
     private func graph(_ name: String, _ unit: String, _ points: [Observation],
@@ -190,12 +190,20 @@ struct Resources: View {
             Text(name).font(.headline)
             if let current = points.last?[keyPath: key], let peak = values.max() {
                 Text(String(format: "%.2f %@ · peak %.2f", current, unit, peak)).font(.caption.monospacedDigit())
-                Chart(points) { point in
-                    if let v = point[keyPath: key] {
-                        LineMark(x: .value("Time", point.date), y: .value(unit, v)).foregroundStyle(color)
-                    }
-                }.chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
-                    .frame(height: 104).accessibilityLabel(name)
+                if values.count > 1 {
+                    Chart(points) { point in
+                        if let v = point[keyPath: key] {
+                            LineMark(x: .value("Time", point.date), y: .value(unit, v)).foregroundStyle(color)
+                        }
+                    }.chartXAxis(.hidden).frame(height: 96).accessibilityLabel(name)
+                    HStack {
+                        if let first = points.first(where: { $0[keyPath: key] != nil }), let last = points.last {
+                            Text(first.date, format: .dateTime.hour().minute().second())
+                            Spacer()
+                            Text(last.date, format: .dateTime.hour().minute().second())
+                        }
+                    }.font(.caption2).foregroundStyle(.secondary)
+                } else { Text("Waiting for next sample…").foregroundStyle(.secondary) }
             } else { Text(points.count < 2 ? "Collecting samples…" : "Unavailable").foregroundStyle(.secondary) }
         }
     }
@@ -205,5 +213,20 @@ extension DashboardService {
     var duration: String {
         guard active != nil else { return "Stopped" }
         return Duration.seconds(uptime).formatted(.time(pattern: .hourMinuteSecond))
+    }
+}
+
+struct Workload: View {
+    @ObservedObject var monitor: Monitor
+    let server: DashboardService
+    let cluster: Bool
+
+    var body: some View {
+        Section("Local resources") {
+            LabeledContent(cluster ? "Remote job in flight" : "Active inference",
+                           value: (cluster ? server.dispatching : server.inferenceActive) ? "Yes" : "No")
+            LabeledContent("App headroom", value: bytes(monitor.history.values.last?.process.headroom))
+            LabeledContent("Thermal state", value: monitor.device.thermal)
+        }
     }
 }

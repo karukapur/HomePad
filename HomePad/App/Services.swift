@@ -50,6 +50,7 @@ extension DashboardService {
     var events: [Event] { logs.enumerated().map { Event(index: $0.offset, line: $0.element) } }
     var remoteStatus: String {
         guard let active else { return "Offline" }
+        if active.ip == "127.0.0.1" { return "Loopback only" }
         return Listener.isSharedAddress(active.ip) ? "Tunnel bound · reachability unverified" : "LAN only"
     }
 }

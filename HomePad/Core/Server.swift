@@ -366,6 +366,7 @@ public struct Listener: Equatable {
         } catch { record("Model failed to load. Check format, size and scalar inputs.") }
     }
 
+    public private(set) var cameraSettings = ""
     private var frame: CameraFrame?
     @Published public private(set) var cameraStarting = false
     #if os(iOS)
@@ -396,6 +397,7 @@ public struct Listener: Equatable {
                 self.grant(.camera)
             }
         }
+        cameraSettings = (front ? "Front" : "Rear") + (hd ? " · 720p" : " · VGA") + " · up to \(fps) JPEG fps" + (faces ? " · Vision on" : "")
         capture = camera
         camera.start(front: front, hd: hd, fps: fps, faces: faces, orientation: orientation)
         Task { [weak self] in
@@ -458,6 +460,7 @@ public struct Listener: Equatable {
         }
         if feature == .camera {
             #if os(iOS)
+            cameraSettings = ""
             cameraID = UUID()
             capture?.stop()
             capture = nil
@@ -574,7 +577,14 @@ public struct Listener: Equatable {
         self.grantLifetime = grantLifetime
         databases = Database(siteDirectory.deletingLastPathComponent().appendingPathComponent("HomePad Databases"))
         sites = Websites(base: siteDirectory)
-        sites.onRunningChange = { [weak self] count in self?.runningSites = count }
+        scripts.accessChanged = { [weak self] enabled in
+            self?.record(enabled ? "Script access enabled" : "Script access disabled")
+        }
+        sites.onRunningChange = { [weak self] count in
+            guard let self, count != self.runningSites else { return }
+            self.runningSites = count
+            self.record("Websites running · " + String(count))
+        }
     }
 
     @Published public private(set) var runningSites = 0

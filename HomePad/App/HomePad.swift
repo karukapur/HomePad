@@ -112,24 +112,49 @@ struct ControlPanel: View {
     private var page: Page { selection ?? .overview }
     private var tls: Bool { service.active?.secure == true }
 
-    @ViewBuilder private var serverActions: some View {
-        if let active = service.active {
-            LabeledContent(Listener.isSharedAddress(active.ip) ? "Tunnel" : "Local", value: active.url)
-            if let url = URL(string: active.url) {
-                Button("Copy address") { UIPasteboard.general.url = url }
-                ShareLink(item: url)
+    private var serverActions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let active = service.active {
+                Label("Running · " + service.remoteStatus, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green).font(.headline)
+                if let url = URL(string: active.url) {
+                    HStack {
+                        Text(verbatim: active.url).font(.callout.monospaced()).textSelection(.enabled)
+                        Spacer()
+                        Button { UIPasteboard.general.url = url } label: {
+                            Image(systemName: "doc.on.doc").frame(width: 44, height: 44)
+                        }.accessibilityLabel("Copy address")
+                        ShareLink(item: url) {
+                            Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
+                        }.accessibilityLabel("Share address")
+                    }
+                }
+            } else {
+                Label(busy ? "Starting…" : "Stopped", systemImage: "stop.circle").font(.headline)
+                if spec == nil { Text("Check the network, approved client and port in Remote Access.") }
+                else if secure && (identity == nil || simpleLogin) { Text("Import an identity and turn off the admin password shortcut.") }
             }
-            Button("Stop server", role: .destructive) { wanted = false; stop() }
-            Toggle("Server mode · keep screen awake", isOn: $mode)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { serverButtons }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading) { serverButtons }
+            }
+            Group {
+                if !(service.active?.secure ?? secure) { Text("Unencrypted HTTP · use only on isolated development Wi-Fi.") }
+                if simpleLogin { Text("Weak browser password shortcut enabled in Security.") }
+                if service.runningSites > 0 { Text("Websites are public on the LAN.") }
+            }.foregroundStyle(.orange).font(.footnote)
+        }.buttonStyle(.borderless)
+    }
+
+    @ViewBuilder private var serverButtons: some View {
+        if service.active != nil {
+            Button("Stop server", role: .destructive) { wanted = false; stop() }.frame(minHeight: 44)
+            Button("Server mode") { mode = true }.frame(minHeight: 44).accessibilityHint("Keeps the display awake in the foreground")
         } else {
-            Button(busy ? "Starting…" : "Start server") {
-                wanted = true
-                attempts = 0
-                start()
-            }.disabled(busy || spec == nil || (secure && (simpleLogin || identity == nil)))
-            if spec == nil { Text("Check the Wi-Fi and client IPv4 addresses and use a port from 1024 to 65535.") }
+            Button("Start server") { wanted = true; attempts = 0; start() }
+                .disabled(busy || spec == nil || (secure && (simpleLogin || identity == nil)))
         }
-        if !secure { Text("Development HTTP sends credentials unencrypted. Use only trusted private Wi-Fi. Locking or leaving HomePad can stop the server.").foregroundStyle(.secondary) }
+        if page != .remote { Button("Remote access") { selection = .remote }.frame(minHeight: 44) }
     }
 
     @ViewBuilder private var remote: some View {
@@ -279,13 +304,8 @@ struct ControlPanel: View {
         switch page {
         case .overview:
             Section(UIDevice.current.name + " · HomePad " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")) {
-                LabeledContent("Dashboard", value: service.active == nil ? "Stopped" : "Running")
                 serverActions
-                Button("Configure remote access") { selection = .remote }
             }
-            if simpleLogin { Text("Weak browser password enabled").foregroundStyle(.orange) }
-            if service.runningSites > 0 { Text("Websites are public on the LAN").foregroundStyle(.orange) }
-            LabeledContent("Remote access", value: service.remoteStatus)
             Resources(monitor: monitor, server: service, path: wifi.connection, summary: true,
                       count: rows.filter(\.running).count, security: service.events.filter(\.security).count)
             serviceList(compact: true)
@@ -295,7 +315,7 @@ struct ControlPanel: View {
                 Button("All events") { logSource = nil; selection = .logs }
             }
         case .services:
-            Section("Dashboard") { serverActions }
+            if service.active == nil { Section("Dashboard") { serverActions } }
             serviceList(compact: false)
         case .monitor:
             Resources(monitor: monitor, server: service, path: wifi.connection)
@@ -311,13 +331,13 @@ struct ControlPanel: View {
         case .linux:
             if service.guestState.isEmpty { Text("LinuxRunner is not included in this build.") }
             else if tls {
-            Section("LinuxRunner · interpreter diagnostic") {
-                Text(service.guestState)
-                if service.guestState == "Idle" {
-                    Button("Run fixed Linux guest once") { Task { await service.runGuestCheck() } }
-                    Text("Checks Linux uname and PID 1. No shell or network. Relaunch HomePad to repeat.")
+                Section("LinuxRunner · interpreter diagnostic") {
+                    Text(service.guestState)
+                    if service.guestState == "Idle" {
+                        Button("Run fixed Linux guest once") { Task { await service.runGuestCheck() } }
+                        Text("Checks Linux uname and PID 1. No shell or network. Relaunch HomePad to repeat.")
+                    }
                 }
-            }
             }
             Text("Single-use diagnostic only. No distribution, persistent filesystem, apps, services or terminal.")
         case .ai:
@@ -326,13 +346,19 @@ struct ControlPanel: View {
             LabeledContent("llama.cpp", value: DashboardService.ggufAvailable ? "GGUF" : "Not installed")
             Text("Compute preferences request acceleration. Actual hardware execution is unverified.")
             Text("Models are loaded temporarily. No persistent model library or per-model memory reading.")
-            if tls { ModelControls(service: service) }
+            if tls {
+                Workload(monitor: monitor, server: service, cluster: false)
+                ModelControls(service: service)
+            }
         case .cluster:
             Text(service.active?.url ?? "Local node offline")
             LabeledContent("Local model", value: service.codes[.predict] == nil ? "No scalar model" : "Loaded")
             LabeledContent("Processor cores", value: String(ProcessInfo.processInfo.processorCount))
             Text("Experimental scalar inference. Pairing checks the model and certificate. Availability is checked on request.")
-            if tls { WorkerControls(service: service) }
+            if tls {
+                Workload(monitor: monitor, server: service, cluster: true)
+                WorkerControls(service: service)
+            }
         case .camera:
             LabeledContent("Permission", value: cameraPermission)
             Text("Viewer count unavailable. Access is restricted to the approved HTTPS client with the camera grant.")
@@ -394,7 +420,13 @@ struct ControlPanel: View {
                 navigation
             }
         }
-        .onChange(of: selection) { _ in secret = ""; showCode = false; passphrase = ""; message = "" }
+        .onChange(of: selection) { next in
+            secret = ""
+            showCode = false
+            passphrase = ""
+            message = ""
+            if next != .logs { logSource = nil }
+        }
         .safeAreaInset(edge: .top) {
             if service.cameraStarting || service.codes[.camera] != nil {
                 Button { service.disable(.camera) } label: {
@@ -497,6 +529,7 @@ private struct CameraControls: View {
     var body: some View {
         Section("Camera · no audio or recording") {
             if service.cameraStarting || service.codes[.camera] != nil {
+                Text("Requested · " + service.cameraSettings)
                 if phase == .active, service.codes[.camera] != nil {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         if let data = service.preview, let image = UIImage(data: data) {

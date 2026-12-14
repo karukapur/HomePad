@@ -6,9 +6,17 @@ Use an iPad as a foreground server for a private health dashboard, optional file
 
 For restricted SSH/SFTP, encrypted SQLite records, Core ML, camera viewing and manual worker connections, use [Private services](#private-services). Check [current evidence](docs/COMPATIBILITY_MATRIX.md) before deployment.
 
+## Native administration
+
+Open **Remote Access** to set the port, client restriction, HTTPS identity and optional tunnel binding. Manage the browser password in **Security**. Start from **Overview** and share the displayed address only with an approved client. A tunnel address alone does not establish remote reachability.
+
+Use **Services** to find a feature, open its controls or revoke access. A running grant means the feature can accept work. It does not establish that a client is connected. Restarting the dashboard closes grants. For file transfers up to 8 MiB, enable sharing in **Storage and Files** and open an item menu. Use **Databases** with an active grant to verify the schema, export a device-bound backup or restore it under the same name. Writes require a read-write grant.
+
+**System Monitor** shows HomePad process CPU as a fraction of all logical cores, sampled physical footprint and the HTTPS relay’s traffic. The default interval is five seconds. Change it under **Settings**. Session history is in memory and bounded to 1,920 samples. **Logs and Diagnostics** filters the last 80 events. **Server mode** keeps the display awake in the foreground and samples every 30 seconds. Return to management to restore Auto-Lock.
+
 ## Build
 
-Use a Mac with full Xcode, Swift 6.2 or later and iOS platform support. Tested with Xcode 27.2 and Swift 6.4.2. Minimum iPadOS 16 for SwiftUI NavigationStack. SwiftPM fetches the pinned dependencies on first build. No bootstrap needed.
+Use a Mac with full Xcode, Swift 6.2 or later and iOS platform support. Tested with Xcode 27.2 and Swift 6.4.2. Minimum iPadOS 16 for SwiftUI NavigationSplitView and Swift Charts. SwiftPM fetches the pinned dependencies on first build. No bootstrap needed.
 
 From the checkout root run
 
