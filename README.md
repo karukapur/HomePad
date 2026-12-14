@@ -34,7 +34,7 @@ Node 20+ is only needed for the dashboard checks. The generic build is unsigned 
 1. Connect and unlock the iPad, trust the Mac and pair in Xcode. Under Settings → Privacy & Security on the iPad, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device), restart and confirm.
 2. In Xcode settings add your Apple Account. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Expect to rebuild and reinstall when the short-lived provisioning profile expires.
 3. Select the HomePad scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
-4. On private Wi-Fi, choose Start server. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
+4. On private Wi-Fi, hold the green Start server circle for five seconds. Release early to cancel. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
 
 The default password is randomly generated. For isolated development only, stop the server and enable **Use admin as password** to use `admin` for both fields. Anyone who can reach HomePad can guess this login. The setting persists on the device. Disable it while stopped to restore the Keychain password.
 
@@ -182,3 +182,11 @@ Reopen Xcode and build for a physical iPad. Start HTTPS and choose **Run fixed L
 Install [Tailscale on iPad](https://tailscale.com/docs/install/ios) and [Tailscale on Android](https://tailscale.com/docs/install/android). Sign into the same tailnet and allow each VPN. Leave the iPad on Wi-Fi and turn Android Wi-Fi and tethering off. Verify Android has working cellular data and can reach the iPad in Tailscale. Keep HomePad foregrounded. In HTTPS mode select **VPN address only** and verify the candidate matches Tailscale on the iPad. Use a trusted PKCS#12 identity whose IP SAN covers this candidate, and approve only the Android Tailscale IPv4 address. Start the dashboard and the scalar linear demo. Use the displayed HTTPS URL in Android’s browser. Verify trust before signing in, run the demo and revoke it locally. Check that the old grant no longer works.
 
 On a remote client with Python 3, the read-only equivalent is `python3 scripts/check-tailnet.py IP --port 8800 --ca /path/to/public-ca.pem --demo`. Substitute the iPad Tailscale IP. The script prompts for the admin password and optional grant privately. It checks default denial, dashboard HTML, reported tunnel address, wrong grant rejection and demo output. It cannot determine whether the client is using cellular data. Record that separately. No public port forwarding is needed. Run the private service tests above on the approved endpoint. Keep static website hosting on the isolated LAN.
+
+### Confirming critical actions on iPad
+
+Hold the circle continuously for five seconds. The ring and seconds show progress. Release early or move away to cancel. Green starts the dashboard, red stops it and orange restarts it. Restart is under Services → Dashboard → Server actions and revokes current grants.
+
+The ellipsis beside the label opens a confirmation dialog without a hold. VoiceOver announces this button by action name. With Full Keyboard Access, focus it and press Space, then choose the action or Cancel. Camera shutdown, load cancellation and automatic safety stops remain immediate.
+
+Reuse `CircularHoldButton` in HomePad/App with a title, SF Symbol name, semantic style and async action. Supply `isEnabled` for prerequisites and `isExecuting` for work shared with other controls. The default hold is five seconds. The interactive previews cover all three styles, disabled and busy states.

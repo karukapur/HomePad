@@ -74,7 +74,7 @@ struct HostedFiles: View {
                             }
                         }.disabled(item.size > 8388608)
                     }
-                    if writable { Button("Delete", role: .destructive) { deletion = item.id } }
+                    if writable { Button("Delete", role: .destructive) { deletion = path(item.id) } }
                 } label: {
                     LabeledContent {
                         if !item.folder { Text(bytes(Int(item.size))) }
@@ -102,10 +102,18 @@ struct HostedFiles: View {
             output = nil
             if case .failure = result { message = "Could not save file." }
         }
-        .confirmationDialog("Delete " + (deletion ?? "") + " permanently?", isPresented: Binding(
-            get: { deletion != nil }, set: { if !$0 { deletion = nil } }), titleVisibility: .visible, presenting: deletion) { target in
-            Button("Delete", role: .destructive) {
-                perform { _ = try await server.hosted(.remove, path: path(target), grant: grant); revision += 1 }
+        .sheet(isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } })) {
+            if let target = deletion {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Permanently delete this item?").font(.headline)
+                    Text(target).font(.body.monospaced())
+                    CircularHoldButton(title: "Delete permanently", icon: "trash", style: .stop,
+                                       isEnabled: writable && !busy, accessibilityLabel: "Delete " + target) {
+                        deletion = nil
+                        perform { _ = try await server.hosted(.remove, path: target, grant: grant); revision += 1 }
+                    }
+                    Button("Cancel", role: .cancel) { deletion = nil }.frame(minHeight: 44)
+                }.padding().presentationDetents([.medium, .large])
             }
         }
     }
@@ -117,7 +125,6 @@ struct DatabaseTools: View {
     let readOnly: Bool
     @State private var exporting = false
     @State private var importing = false
-    @State private var restore = false
     @State private var output: Export?
     @State private var message = ""
     @State private var busy = false
@@ -142,12 +149,13 @@ struct DatabaseTools: View {
             if !readOnly { Button("Create database") { run(.create) } }
             Button("Check encrypted schema") { run(.schema) }
             Button("Export encrypted backup") { run(.backup) }
-            if !readOnly { Button("Restore backup", role: .destructive) { restore = true } }
+            if !readOnly {
+                CircularHoldButton(title: "Replace " + name + " from backup", icon: "arrow.counterclockwise",
+                                   style: .warning) { importing = true }
+                    .id(name)
+            }
             if !message.isEmpty { Text(message) }
         }.disabled(busy)
-        .confirmationDialog("Replace \(name) with a backup from this device?", isPresented: $restore, titleVisibility: .visible) {
-            Button("Choose backup and replace", role: .destructive) { importing = true }
-        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) {
             if case .success(let url) = $0 { run(.restore, from: url) }
         }

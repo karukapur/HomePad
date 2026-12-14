@@ -53,25 +53,31 @@ struct ControlPanel: View {
         } catch { message = "Could not share that folder. Try an available local folder." }
     }
 
-    private func start() {
+    private func start() async {
         guard !busy, let spec, !secure || (identity != nil && !simpleLogin) else { return }
         busy = true
         message = ""
-        Task {
-            defer { busy = false }
-            guard phase == .active, spec == self.spec else { return }
-            do {
-                try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(secure: secure), identity: identity, device: { [monitor] in monitor.device })
-                if phase == .background || spec != self.spec { stop() }
-            } catch { message = "Start failed. Check identity, Keychain, network access and port." }
-        }
+        defer { busy = false }
+        guard phase == .active, spec == self.spec else { return }
+        do {
+            try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(secure: secure), identity: identity, device: { [monitor] in monitor.device })
+            if phase == .background || spec != self.spec { stop() }
+        } catch { message = "Start failed. Check identity, Keychain, network access and port." }
     }
 
-    private func stop() {
+    private func stopManually() async {
+        guard !busy, service.active != nil else { return }
+        busy = true
+        defer { busy = false }
+        wanted = false
+        await stop().value
+    }
+
+    @discardableResult private func stop() -> Task<Void, Never> {
         mode = false
         secret = ""
         UIApplication.shared.isIdleTimerDisabled = false
-        Task { await service.stop() }
+        return Task { await service.stop() }
     }
 
     @State private var logSource: Component?
@@ -81,12 +87,12 @@ struct ControlPanel: View {
     }
 
     private func serviceList(compact: Bool) -> some View {
-        ServiceList(rows: rows, compact: compact, open: { selection = $0 }, logs: {
+        ServiceList(rows: rows, compact: compact, busy: busy, open: { selection = $0 }, logs: {
             logSource = $0
             selection = .logs
         }, stop: { item in
             switch item {
-            case .dashboard: wanted = false; stop()
+            case .dashboard: await stopManually()
             case .ssh: Task { await service.stopSSH() }
             case .files: Task { await service.disableFiles() }
             case .sites: Task { await service.stopWebsites() }
@@ -100,11 +106,9 @@ struct ControlPanel: View {
         }, restart: {
             guard !busy else { return }
             busy = true
-            Task {
-                await service.stop()
-                busy = false
-                if phase == .active { start() }
-            }
+            await service.stop()
+            busy = false
+            if phase == .active { await start() }
         })
     }
 
@@ -130,14 +134,11 @@ struct ControlPanel: View {
                     }
                 }
             } else {
-                Label(busy ? "Starting…" : "Stopped", systemImage: "stop.circle").font(.headline)
+                Label(busy ? "Updating server…" : "Stopped", systemImage: "stop.circle").font(.headline)
                 if spec == nil { Text("Check the network, approved client and port in Remote Access.") }
                 else if secure && (identity == nil || simpleLogin) { Text("Import an identity and turn off the admin password shortcut.") }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { serverButtons }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading) { serverButtons }
-            }
+            serverButtons
             Group {
                 if !(service.active?.secure ?? secure) { Text("Unencrypted HTTP · use only on isolated development Wi-Fi.") }
                 if simpleLogin { Text("Weak browser password shortcut enabled in Security.") }
@@ -148,13 +149,25 @@ struct ControlPanel: View {
 
     @ViewBuilder private var serverButtons: some View {
         if service.active != nil {
-            Button("Stop server", role: .destructive) { wanted = false; stop() }.frame(minHeight: 44)
-            Button("Server mode") { mode = true }.frame(minHeight: 44).accessibilityHint("Keeps the display awake in the foreground")
+            CircularHoldButton(title: "Stop server", icon: "stop.fill", style: .stop,
+                               isExecuting: busy, confirmationAction: stopManually)
         } else {
-            Button("Start server") { wanted = true; attempts = 0; start() }
-                .disabled(busy || spec == nil || (secure && (simpleLogin || identity == nil)))
+            CircularHoldButton(title: "Start server", icon: "play.fill", style: .start,
+                               isEnabled: spec != nil && (!secure || (!simpleLogin && identity != nil)),
+                               isExecuting: busy) {
+                guard service.active == nil, !busy else { return }
+                wanted = true
+                attempts = 0
+                await start()
+            }.id(spec?.url)
         }
-        if page != .remote { Button("Remote access") { selection = .remote }.frame(minHeight: 44) }
+        HStack(spacing: 16) {
+            if service.active != nil {
+                Button("Server mode") { mode = true }.frame(minHeight: 44)
+                    .accessibilityHint("Keeps the display awake in the foreground")
+            }
+            if page != .remote { Button("Remote access") { selection = .remote }.frame(minHeight: 44) }
+        }
     }
 
     @ViewBuilder private var remote: some View {
@@ -237,7 +250,8 @@ struct ControlPanel: View {
             Text("Browser authentication is checked per request. Stop the server to revoke grants and close connections.")
             Button("Manage listeners and SSH keys") { selection = .remote }
             if service.active != nil {
-                Button("Stop server and revoke access", role: .destructive) { wanted = false; stop() }
+                CircularHoldButton(title: "Stop server and revoke access", icon: "lock.fill", style: .stop,
+                                   isExecuting: busy, confirmationAction: stopManually)
             }
         }
     }
@@ -475,7 +489,7 @@ struct ControlPanel: View {
             do { try await Task.sleep(for: .seconds(2 << attempts)) } catch { return }
             guard !busy, service.active == nil, !Task.isCancelled else { return }
             attempts += 1
-            start()
+            Task { await start() }
         }
         .onChange(of: host) { _ in if service.desired != nil { stop() } }
         .onChange(of: phase) {
@@ -574,11 +588,15 @@ private struct ModelControls: View {
                 Text(service.generationMetrics)
                 if phase == .active { Text(code).monospaced() }
                 if service.generating { Button("Cancel generation") { service.cancelGeneration() } }
-                Button("Unload and revoke access", role: .destructive) { service.disable(.generate) }
+                CircularHoldButton(title: "Unload and revoke access", icon: "eject.fill", style: .stop) {
+                    service.disable(.generate)
+                }.id(code)
             } else if let code = service.codes[.predict] {
                 Text(service.modelSummary).font(.caption.monospaced()).textSelection(.enabled)
                 if phase == .active { Text(code).monospaced() }
-                Button("Unload and revoke access", role: .destructive) { service.disable(.predict) }
+                CircularHoldButton(title: "Unload and revoke access", icon: "eject.fill", style: .stop) {
+                    service.disable(.predict)
+                }.id(code)
             } else {
                 Toggle("CPU only", isOn: $cpuOnly)
                 Text("Load one trusted .mlmodel with Double inputs and outputs, up to 16 MiB. Verify its source and license. Access expires after 30 minutes. Check Server logs if loading fails.")
@@ -635,17 +653,13 @@ private struct WorkerControls: View {
             if let localCode = service.codes[.node] {
                 Text("Round robin · \(service.workerCount) approved endpoints")
                 ForEach(service.workerAddresses, id: \.self) { address in
-                    HStack {
-                        Text(address).font(.caption.monospaced())
-                        Spacer()
-                        Button("Remove", role: .destructive) { service.removeWorker(address: address) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Remove " + address)
+                    CircularHoldButton(title: "Remove " + address, icon: "minus", style: .stop) {
+                        service.removeWorker(address: address)
                     }
                 }
                 if !service.lastWorker.isEmpty { Text(service.lastWorker) }
                 if phase == .active { Text(localCode).monospaced() }
-                Button("Remove all workers", role: .destructive) { service.disable(.node) }
+                CircularHoldButton(title: "Remove all workers", icon: "person.2.slash", style: .stop) { service.disable(.node) }
             }
             if service.workerCount < 4 {
                 DisclosureGroup("Connect a worker for 30 minutes") {

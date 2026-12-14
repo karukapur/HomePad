@@ -32,3 +32,12 @@ Both devices were signed into Tailscale. Android reported the approved shared IP
 A second run used persistent HTTPS connections for encrypted SQLite create, write, list, backup, delete and restore with content comparison. After a successful stop, replay returned 423. Read-only file listing, a scalar worker prediction and a restricted script command passed. The standard SSH client checked the fixture host key and ran uptime. SFTP uploaded, renamed, downloaded and removed a 65,536-byte random file. Downloaded bytes matched exactly. All service roots and grants were temporary. This single worker check exercises a remote request, without partitioning a model across devices.
 
 After correcting the gateway close sequence, the same Android relay passed four consecutive cycles using five new TLS connections per cycle. Each included a 401 status check, full dashboard HTML and overview, 403 prediction denial and a valid prediction. The client checked advertised body lengths. The isolated listener reported shutdown and the normal signed build was reinstalled and launched.
+
+### Native circular confirmation checks
+
+The base target uses SwiftUI long press and TimelineView on iOS 16. Optional success feedback uses sensoryFeedback on iOS 17+ with supporting hardware. Test the interactive previews in HomePad/App/CircularHoldButton.swift before exercising a real service.
+
+- Release after four seconds, then hold again. The second hold must start at five. Moving more than 22 points, navigating away and backgrounding must cancel.
+- Hold past five seconds without lifting. Expect one callback and no repeat. Try the disabled and executing previews. Neither should accept touch or alternate activation.
+- Activate the ellipsis with VoiceOver or Full Keyboard Access. Cancel once, then confirm once. Verify the action name and the absence of a hold requirement.
+- Check large text in a narrow split view. On a disposable listener verify start, stop and restart, including revocation. Use disposable data for file deletion and backup replacement.

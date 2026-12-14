@@ -146,12 +146,12 @@ extension DashboardService {
 struct ServiceList: View {
     let rows: [ServiceRow]
     var compact = false
+    let busy: Bool
     let open: (Page) -> Void
     let logs: (Component) -> Void
-    let stop: (Component) -> Void
-    let restart: () -> Void
+    let stop: (Component) async -> Void
+    let restart: () async -> Void
     @State private var filter = "All"
-    @State private var confirm = false
     var body: some View {
         let visible = rows.filter { compact ? $0.running : filter == "All" || filter == $0.state || (filter == "Experimental" && $0.id.experimental) }
         Section(compact ? "Active services" : "Status") {
@@ -173,16 +173,24 @@ struct ServiceList: View {
                 HStack {
                     Button("Manage") { open(item.id.page) }
                     if !compact { Button("Logs") { logs(item.id) } }
-                    if item.running && item.id != .linux {
+                    if item.running && ![.linux, .dashboard, .ai, .cluster].contains(item.id) {
                         Menu("Actions") {
-                            if item.id == .dashboard { Button("Restart dashboard") { confirm = true } }
-                            Button("Stop and revoke", role: .destructive) { stop(item.id) }
+                            Button("Stop and revoke", role: .destructive) { Task { await stop(item.id) } }
                         }
                     }
                 }.buttonStyle(.borderless).frame(minHeight: 44)
+                if item.running && item.id == .dashboard {
+                    DisclosureGroup("Server actions") {
+                        CircularHoldButton(title: "Restart and revoke grants", icon: "arrow.clockwise",
+                                           style: .warning, isExecuting: busy) { await restart() }
+                        CircularHoldButton(title: "Stop and revoke", icon: "stop.fill",
+                                           style: .stop, isExecuting: busy) { await stop(.dashboard) }
+                    }
+                } else if item.running && (item.id == .ai || item.id == .cluster) {
+                    CircularHoldButton(title: item.id == .ai ? "Unload and revoke access" : "Disconnect cluster",
+                                       icon: "minus", style: .stop) { await stop(item.id) }
+                }
             }
-        }.confirmationDialog("Restart and revoke all grants?", isPresented: $confirm) {
-            Button("Restart", role: .destructive, action: restart)
         }
     }
 }
