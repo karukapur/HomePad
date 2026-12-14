@@ -828,3 +828,48 @@ public struct Listener: Equatable {
         return HTTPResponse(statusCode: .ok, headers: headers, body: try JSONSerialization.data(withJSONObject: data))
     }
 }
+
+extension DashboardService {
+    public enum LocalAction {
+        case list, export, add(Data), remove
+    }
+
+    public func hosted(_ action: LocalAction, path: String, grant: String) async throws -> ([HostedItem], Data?) {
+        guard grant == fileCode, let share else { throw FileIssue.unavailable }
+        let result: ([HostedItem], Data?)
+        switch action {
+        case .list: result = (try await share.listing(path), nil)
+        case .export: result = ([], try await share.export(path))
+        case .add(let data):
+            try await share.add(data, path: path)
+            result = ([], nil)
+        case .remove:
+            try await share.remove(path)
+            result = ([], nil)
+        }
+        guard fileCode == grant else { throw FileIssue.unavailable }
+        if case .add = action { record("File upload completed") }
+        if case .remove = action { record("File deletion completed") }
+        return result
+    }
+
+    public enum DatabaseAction: String { case create, schema, backup, restore }
+
+    public func manage(_ action: DatabaseAction, grant: String, archive: Data? = nil) async throws -> Data? {
+        guard codes[.database] == grant, let databaseGrant else { throw Database.Failure.denied }
+        var request = ["action": action.rawValue]
+        if action == .restore {
+            guard let archive, archive.count <= 524316 else { throw Database.Failure.invalid }
+            request["archive"] = archive.base64EncodedString()
+        }
+        let reply = try await databases.execute(JSONEncoder().encode(request), name: databaseGrant.name,
+                                                readOnly: databaseGrant.readOnly, secret: databaseGrant.key)
+        guard codes[.database] == grant else { throw Database.Failure.denied }
+        record("SQLite " + action.rawValue + " completed")
+        if action == .backup {
+            struct Backup: Decodable { let archive: Data }
+            return try JSONDecoder().decode(Backup.self, from: reply).archive
+        }
+        return nil
+    }
+}

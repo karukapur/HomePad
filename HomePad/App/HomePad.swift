@@ -20,6 +20,7 @@ struct ControlPanel: View {
     @AppStorage("allowedClient") private var client = ""
     @State private var choosing = false
     @State private var showCode = false
+    @State private var writable = false
     @State private var shareLabel = ""
     @State private var mode = false
     @State private var busy = false
@@ -45,6 +46,7 @@ struct ControlPanel: View {
     private func share(_ folder: URL? = nil) {
         do {
             try service.enableFiles(folder: folder)
+            writable = folder == nil
             shareLabel = folder.map { $0.lastPathComponent + " · Read only" } ?? "HomePad Files · Read and write"
             showCode = true
             message = ""
@@ -220,6 +222,7 @@ struct ControlPanel: View {
             if let code = service.codes[.database] {
                 Text(dbName + (readOnly ? " · Read only" : " · Read and write"))
                 if phase == .active { Text(code).monospaced() }
+                DatabaseTools(server: service, grant: code, name: dbName, readOnly: readOnly).id(code)
                 Button("Stop database access", role: .destructive) { service.disable(.database) }
             } else {
                 TextField("Database name", text: $dbName).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -252,6 +255,9 @@ struct ControlPanel: View {
                     Button("Share HomePad Files · Read and write") { share() }
                     Button("Choose folder · Read only") { choosing = true }
                 }
+            }
+            if let grant = service.fileCode {
+                HostedFiles(server: service, grant: grant, writable: writable).id(grant)
             }
             Section("Websites") {
                 LabeledContent("Running sites", value: String(service.runningSites))
@@ -295,10 +301,13 @@ struct ControlPanel: View {
             Resources(monitor: monitor, server: service, path: wifi.connection)
         case .storage:
             DiskView(monitor: monitor)
+            ManagedStorage()
             storage
         case .remote: remote
         case .security: security
-        case .database: if tls { database }
+        case .database:
+            ManagedStorage(databasesOnly: true)
+            if tls { database }
         case .linux:
             if service.guestState.isEmpty { Text("LinuxRunner is not included in this build.") }
             else if tls {
@@ -385,19 +394,11 @@ struct ControlPanel: View {
                 navigation
             }
         }
-
         .onChange(of: selection) { _ in secret = ""; showCode = false; passphrase = ""; message = "" }
         .safeAreaInset(edge: .top) {
             if service.cameraStarting || service.codes[.camera] != nil {
                 Button { service.disable(.camera) } label: {
-                    if phase == .active, service.codes[.camera] != nil {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        if let data = service.preview, let image = UIImage(data: data) {
-                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300).accessibilityLabel("Local camera preview")
-                        } else { Text("Waiting for a recent frame") }
-                    }
-                }
-                Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
+                    Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
                         .frame(maxWidth: .infinity).padding(10)
                 }.background(Color.red).foregroundStyle(.white).bold()
             }

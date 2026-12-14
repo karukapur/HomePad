@@ -93,6 +93,9 @@ final class SecureTests: XCTestCase {
             while process.isRunning { try await Task.sleep(for: .milliseconds(30)) }
             XCTAssertEqual(String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), status)
         }
+        XCTAssertGreaterThanOrEqual(server.traffic.requests, 2)
+        XCTAssertGreaterThan(server.traffic.received ?? 0, 0)
+        XCTAssertGreaterThan(server.traffic.sent ?? 0, 0)
         @MainActor func post(_ feature: String, _ code: String, _ body: String, _ status: Int, origin: String? = nil, base: String? = nil) async throws {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
@@ -123,9 +126,15 @@ final class SecureTests: XCTestCase {
         try await post("database", "wrong", create, 403)
         try await post("database", code, create, 403, origin: "https://other")
         try await post("database", code, create, 200)
+        let backup = try await server.manage(.backup, grant: code)
+        XCTAssertFalse(try XCTUnwrap(backup).isEmpty)
+        _ = try await server.manage(.restore, grant: code, archive: backup)
+        _ = try await server.manage(.schema, grant: code)
         try server.enableDatabase(name: "sample", readOnly: true, key: key)
         try await post("database", code, create, 403)
         let read = try XCTUnwrap(server.codes[.database])
+        do { _ = try await server.manage(.restore, grant: read, archive: backup); XCTFail() } catch {}
+        do { _ = try await server.manage(.schema, grant: code); XCTFail() } catch {}
         try await post("database", read, create, 403)
         try await post("database", read, #"{"action":"schema"}"#, 200)
         await server.loadModel(cpuOnly: true)

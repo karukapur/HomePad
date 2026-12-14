@@ -200,3 +200,39 @@ extension FileShare {
         return (count, bytes)
     }
 }
+
+public struct HostedItem: Identifiable, Sendable {
+    public let id: String
+    public let folder: Bool
+    public let size: Int64
+}
+
+extension FileShare {
+    func listing(_ path: String) throws -> [HostedItem] {
+        guard available else { throw FileIssue.unavailable }
+        return try store.list(path).map { HostedItem(id: $0.name, folder: $0.dir, size: $0.size) }
+            .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+    }
+
+    func export(_ path: String) throws -> Data {
+        guard available else { throw FileIssue.unavailable }
+        let (file, size, _) = try store.read(path)
+        defer { try? file.close() }
+        guard size <= 8 * 1024 * 1024 else { throw FileIssue.oversized }
+        let data = try file.read(upToCount: size + 1) ?? Data()
+        guard data.count == size else { throw FileIssue.conflict }
+        return data
+    }
+
+    func add(_ data: Data, path: String) async throws {
+        guard available, !readOnly, !uploading, data.count <= 8 * 1024 * 1024 else { throw FileIssue.unavailable }
+        uploading = true
+        defer { uploading = false }
+        try await upload(path, length: data.count, body: HTTPBodySequence(data: data))
+    }
+
+    func remove(_ path: String) throws {
+        guard available, !readOnly, !uploading else { throw FileIssue.unavailable }
+        try store.change("delete", path: path, newName: nil)
+    }
+}
