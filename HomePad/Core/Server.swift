@@ -59,6 +59,21 @@ public struct Listener: Equatable {
     @Published public private(set) var desired: Listener?
     @Published public private(set) var active: Listener?
     @Published public private(set) var logs = [String]()
+    private var requests = 0
+    private var inferences = 0
+    public var traffic: Traffic {
+        Traffic(requests: requests, inferences: inferences, connections: gateway?.count,
+                received: gateway?.received, sent: gateway?.sent)
+    }
+    public var inferenceActive: Bool { prediction != nil || generating }
+    public var dispatching: Bool { remoteJob != nil }
+    public var preview: Data? {
+        guard codes[.camera] != nil, let frame, ProcessInfo.processInfo.systemUptime - frame.captured < 3 else { return nil }
+        return frame.jpeg
+    }
+    private func countRequest(_ ticket: Int) {
+        if generation == ticket { requests += 1 }
+    }
     private var gateway: SecureGateway?
     private var loginDigest: SHA256.Digest?
     private let grantLifetime: Duration
@@ -288,6 +303,7 @@ public struct Listener: Equatable {
                     if streaming { pair.continuation.yield(try envelope.event(delta)) }
                 }
                 guard self?.codes[.generate] == code, !Task.isCancelled else { throw CancellationError() }
+                self?.inferences += 1
                 let rate = Double(result.generated) / max(0.001, result.duration)
                 self?.generationMetrics = String(format: "%d tokens · %.1f tokens/s", result.generated, rate)
                     + (result.firstMs.map { String(format: " · first %.0f ms", $0) } ?? "")
@@ -527,6 +543,7 @@ public struct Listener: Equatable {
                 prediction = task
                 defer { prediction = nil }
                 let result = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+                if generation == ticket { inferences += 1 }
                 if feature == .worker, let deviceSample {
                     let device = try JSONSerialization.jsonObject(with: JSONEncoder().encode(deviceSample()))
                     let reply = try JSONSerialization.jsonObject(with: result)
@@ -665,6 +682,8 @@ public struct Listener: Equatable {
             throw CocoaError(.fileNoSuchFile)
         }
         let html = try Data(contentsOf: resource)
+        requests = 0
+        inferences = 0
         loginDigest = digest
         desired = spec
         server = http
@@ -678,6 +697,7 @@ public struct Listener: Equatable {
             guard spec.accepts(request),
                   case let .ip4(peer, _) = request.remoteAddress,
                   spec.allowedClient == nil || spec.allowedClient == peer else { return HTTPResponse(statusCode: .forbidden) }
+            await self?.countRequest(ticket)
             let header = request.headers[.authorization] ?? ""
             let valid: Bool
             if request.path == "/api/v1/worker" {
@@ -785,8 +805,13 @@ public struct Listener: Equatable {
             status["running"] = true
             status["uptime"] = uptime
             status["ips"] = [active.ip]
-            status["metrics"] = ["cores": ProcessInfo.processInfo.processorCount,
+            var metrics = ["cores": ProcessInfo.processInfo.processorCount,
+                           "dashboardRequests": requests, "completedLocalInferences": inferences,
                                  "physicalMemoryMiB": Int(ProcessInfo.processInfo.physicalMemory / 1048576)]
+            metrics["httpsReceivedBytes"] = gateway?.received
+            metrics["httpsSentBytes"] = gateway?.sent
+            metrics["httpsConnections"] = gateway?.count
+            status["metrics"] = metrics
             if path == "/api/status" { data = status }
             else {
                 let capabilities: [String: Any] = [

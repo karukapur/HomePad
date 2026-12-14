@@ -7,6 +7,9 @@ import Security
 @MainActor final class SecureGateway {
     private let listener: NWListener
     let path: String
+    private(set) var received = 0
+    private(set) var sent = 0
+    var count: Int { connections.count }
     private var connections = [UUID: (NWConnection, NWConnection)]()
     private var deadlines = [UUID: Task<Void, Never>]()
     private var pending: CheckedContinuation<Void, Error>?
@@ -88,6 +91,8 @@ import Security
             Task { @MainActor in
                 guard let self, self.connections[id] != nil else { return }
                 guard let data, !data.isEmpty, error == nil else { self.close(id); return }
+                if self.connections[id]?.0 === source { self.received += data.count }
+                else { self.sent += data.count }
                 destination.send(content: data, completion: .contentProcessed { [weak self] error in
                     Task { @MainActor in
                         guard let self, self.connections[id] != nil else { return }
