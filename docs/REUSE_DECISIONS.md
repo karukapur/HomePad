@@ -167,3 +167,7 @@ Pinned HomeDroid 122e8da DockScreen.kt uses Android MotionEvent long press for s
 ### Remembering a server identity on one iPad
 
 Inspected pinned HomeDroid SecretStore.kt (AndroidKeyStore), the audited LinuxRunner app, HomePad Credentials, Security.framework and [Apple's identity import guide](https://developer.apple.com/documentation/security/importing-an-identity). [KeychainAccess](https://github.com/kishikawakatsumi/KeychainAccess) (MIT, existing password tests) would add a package and still require native SecIdentity operations, roughly a day including signing and migration checks. Use a narrow Security.framework identity query instead, about half a day including device verification. Keep session-only import as the default and test a device-only save, reload and signed launch. No new crypto or dependencies.
+
+### Phone layout and theme switch · December 15
+
+Reviewed pinned HomeDroid 122e8da app/src/main/assets/dashboard.html and the existing GPLv3 adaptation. Reused its stack, card, theme tokens and sun, moon and service symbols, with scoped CSS and the existing preference record. Estimated half a day including Chrome tests. A separate mobile component library would duplicate existing themes, icons and navigation and require at least two days of integration and regression tests. No dependencies or external assets added.

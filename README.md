@@ -40,7 +40,7 @@ The default password is randomly generated. For isolated development only, stop 
 
 ## Verify from another computer
 
-Open the exact URL displayed in HomePad in a private browser window. Log in as **admin**. Check uptime changes, select a theme, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
+Open the exact URL displayed in HomePad in a private browser window. Log in as **admin**. Check uptime changes, toggle light and dark with the sun or moon in the header, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
 
 ```sh
 read 'url?Dashboard URL including http and port: '
@@ -119,6 +119,8 @@ The signed iPad development build was checked with a temporary loopback test har
 Chrome on macOS verified catalogue search, launch links, disabled package entries, WAV and H.264 MP4 playback and seeking against the loopback server. The normal signed app was installed and launched on the physical iPad after removing the diagnostic harness.
 
 ## Private services
+
+Live camera appears first. Enter the 16-character camera code and tap **View live**. The preview replaces the entry form. **Disconnect** clears the local preview and code. **Stop camera** revokes sharing on the iPad. Use the header sun or moon to switch appearance, or open the navigation menu and choose **Theme** for all 15 palettes.
 
 Keep HomePad in the foreground. Enable services only with trusted clients. To repeat the advanced host checks install OpenSSL 3 or later, then run `sh scripts/test-https.sh` and `node --test scripts/dashboard.test.cjs`. The shell script creates a temporary loopback certificate for curl and the worker test. Plain `swift test` skips that integration case. Use `python3 scripts/check-dependencies.py` to check public component pins against OSV.
 

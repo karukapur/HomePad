@@ -45,3 +45,9 @@ The base target uses SwiftUI long press and TimelineView on iOS 16. Optional suc
 ### Direct OnePlus Chrome trust after relaunch · December 14
 
 The normal signed app reopened the saved Keychain identity after the setup build was replaced. After manual start on the iPad, a TLS 1.3 probe routed through Android cellular validated the exact IP and CA and received 401 without credentials. Direct Android Chrome initially reported ERR_CERT_AUTHORITY_INVALID with an empty user CA list. Completing the approved public CA selection in Downloads populated User trusted certificates. Reopening the private services page in Chrome then presented the username and password challenge without a certificate warning or bypass. No passwords, camera grants or frames were collected. Authenticated camera viewing in Android remains a separate check.
+
+### Private services in Android Chrome · December 15
+
+On a OnePlus over cellular with Wi-Fi off, the temporary restricted HTTPS test session returned 200 for the camera requests. Chrome reported a decoded 640-pixel-wide image. The previous layout placed it 913 CSS pixels from the top in a 347 × 659 viewport and the cards touched. No camera image or grant was copied. A live layout preview in that tab placed the camera card first and measured 16-pixel gaps with no horizontal overflow. The viewer was in Ready state during that measurement. The permanent signed build replaced the temporary session after user approval.
+
+Local Chrome used a generated blank 640 × 480 JPEG at 320, 347, 390, 768 and 1024 CSS pixels wide. The preview fit a 659-pixel-tall viewport, cards retained their gaps and no horizontal overflow was detected. A new physical camera session on the permanent build remains untested.

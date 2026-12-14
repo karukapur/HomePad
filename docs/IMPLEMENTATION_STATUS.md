@@ -85,3 +85,9 @@ Imported a unique PKCS#12 through an isolated USB setup build on the physical iP
 Unsigned generic build and normal signed launch passed. The host suite passed 20 XCTest cases including Chrome and GGUF, two dashboard tests and four Python tests. Physical forgetting and replacement remain untested on the configured device.
 
 Physical follow-up confirmed server identity reuse on manual start after reinstalling the normal build. Direct Chrome on Android cellular reached the HTTPS login prompt after installation of the public CA. See COMPATIBILITY_MATRIX. No live camera capture during setup.
+
+### Phone dashboard · December 15
+
+Private services puts the live camera first, separates cards, labels the connection state and replaces the entry form with the preview during viewing. The sun and moon button switches light and dark mode. All palette choices remain available in navigation. See COMPATIBILITY_MATRIX for physical measurements and synthetic preview coverage.
+
+Signed normal update installed and launched after confirmation, ending the temporary camera test. Checked the embedded HTML against source and screened out temporary login and provisioning markers. The unsigned generic iOS build passed. All 20 XCTest cases including the new Chrome layout checks, two Node checks and four Python tests passed.

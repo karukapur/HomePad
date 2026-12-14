@@ -110,5 +110,60 @@ const fs = require('node:fs');
     await page.click('[data-act="lock"]');
     assert.ok(await page.locator('#unlockFiles').isVisible());
     console.log('Browser file round trip passed');
+    await checkPrivateServices(page);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Use a synthetic image and service state. Never connect to a camera in this test.
+async function checkPrivateServices(page) {
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width=640;
+    canvas.height=480;
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  await page.route('**/api/overview', route => route.fulfill({json:{
+    status:{model:'Fixture',system:'Test',ips:['127.0.0.1'],metrics:{cores:4}},
+    services:[],logs:[],catalogue:{secure:true,tunnel:true,camera:true,gguf:true}
+  }}));
+  await page.route('**/api/v1/camera', route => route.fulfill({json:{jpeg,faces:0}}));
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.setViewportSize({width:347,height:659});
+  await page.goto(process.env.HOMEPAD_FIXTURE_URL + '#private');
+  await page.reload();
+  await page.waitForSelector('#camCode');
+  const toggle = page.locator('#themeToggle');
+  assert.equal(await toggle.getAttribute('aria-label'),'Switch to light mode');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-label'),'Switch to dark mode');
+  await page.reload();
+  assert.equal(await page.locator('html').getAttribute('data-skin'),'homedroid-light');
+  await page.click('#navToggle');
+  await page.selectOption('#theme','midnight');
+  await page.click('#navClose');
+  await toggle.click();
+  await toggle.click();
+  assert.equal(await page.locator('html').getAttribute('data-skin'),'midnight');
+  await page.click('#camStart');
+  assert.match(await page.textContent('#camFaces'),/16-character/);
+  await page.fill('#camCode','1234567890123456');
+  await page.click('#camStart');
+  await page.waitForFunction(()=>document.querySelector('#camImage').naturalWidth===640);
+  assert.equal(await page.textContent('#cameraBadge'),'Live');
+  for (const width of [320,347,390,768,1024]) {
+    await page.setViewportSize({width,height:659});
+    const layout = await page.evaluate(()=>{
+      const cards=[...document.querySelectorAll('.privateCards .card')].map(el=>el.getBoundingClientRect()).filter(r=>r.height);
+      return {
+        fits:document.documentElement.scrollWidth<=innerWidth,
+        gap:Math.min(...cards.slice(1).map((r,i)=>r.top-cards[i].bottom)),
+        visible:document.querySelector('#camImage').getBoundingClientRect().bottom<=innerHeight
+      };
+    });
+    assert.ok(layout.fits && layout.visible && layout.gap>=15, JSON.stringify({width,layout}));
+  }
+  await page.click('#camStop');
+  assert.equal(await page.inputValue('#camCode'),'');
+  assert.equal(await page.locator('#camImage').getAttribute('src'),null);
+  console.log('Private services layout, camera and theme passed');
+}

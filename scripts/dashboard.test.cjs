@@ -17,10 +17,11 @@ test('all selectable themes include the required tokens', () => {
 });
 test('dashboard scripts render and clear stale service state on disconnect', async () => {
   const nodes = {};
-  const node = name => nodes[name] ??= {add(){},setAttribute(){},replaceChildren(){this.innerHTML=''}};
+  const node = name => nodes[name] ??= {add(){},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},removeAttribute(k){delete this[k]},replaceChildren(){this.innerHTML=''}};
   const context = vm.createContext({
     document:{querySelector:node,querySelectorAll:()=>[],documentElement:{dataset:{}},body:{classList:{toggle(){}}}},
-    localStorage:{getItem:()=>null},matchMedia:()=>({matches:true}),Option:class {},window:{},
+    getComputedStyle:el=>({colorScheme:el.dataset.skin.endsWith('dark')?'dark':'light'}),
+    localStorage:{getItem:()=>null,setItem(){}},matchMedia:()=>({matches:true}),Option:class {},window:{},
     location:{port:'8800'},AbortSignal,AbortController,TextDecoder,setTimeout(){},
     fetch:async()=>({ok:true,json:async()=>({status:{model:'iPad',system:'Test',ips:['10.1.1.1'],uptime:60,battery:null,thermal:'Fair',metrics:{cores:4}},services:[{name:'Dashboard',state:'running'}],logs:['Ready']})})
   });
