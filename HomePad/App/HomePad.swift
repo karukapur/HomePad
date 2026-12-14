@@ -4,11 +4,13 @@ import HomePadCore
 import UniformTypeIdentifiers
 
 @main struct HomePad: App {
-    var body: some Scene { WindowGroup { ControlPanel() } }
+    @StateObject private var service = DashboardService()
+    var body: some Scene { WindowGroup { ControlPanel(service: service, scripts: service.scripts) } }
 }
 
 struct ControlPanel: View {
-    @StateObject private var service = DashboardService()
+    @ObservedObject var service: DashboardService
+    @ObservedObject var scripts: Scripts
     @State private var monitor = Monitor()
     @AppStorage("sampleInterval") private var interval = 5
     @StateObject private var wifi = WiFi()
@@ -68,6 +70,40 @@ struct ControlPanel: View {
         secret = ""
         UIApplication.shared.isIdleTimerDisabled = false
         Task { await service.stop() }
+    }
+
+    @State private var logSource: Component?
+    private var rows: [ServiceRow] {
+        let permission = AVCaptureDevice.authorizationStatus(for: .video)
+        return service.rows(permission == .denied || permission == .restricted)
+    }
+
+    private func serviceList(compact: Bool) -> some View {
+        ServiceList(rows: rows, compact: compact, open: { selection = $0 }, logs: {
+            logSource = $0
+            selection = .logs
+        }, stop: { item in
+            switch item {
+            case .dashboard: wanted = false; stop()
+            case .ssh: Task { await service.stopSSH() }
+            case .files: Task { await service.disableFiles() }
+            case .sites: Task { await service.stopWebsites() }
+            case .database: service.disable(.database)
+            case .camera: service.disable(.camera)
+            case .scripts: service.scripts.disable()
+            case .ai: service.disable(.generate); service.disable(.predict)
+            case .cluster: service.disable(.node); service.disable(.worker)
+            default: break
+            }
+        }, restart: {
+            guard !busy else { return }
+            busy = true
+            Task {
+                await service.stop()
+                busy = false
+                if phase == .active { start() }
+            }
+        })
     }
 
     @State private var selection: Page? = .overview
@@ -156,7 +192,15 @@ struct ControlPanel: View {
                 }
             }
         }
+        Section("Security events") {
+            let events = service.events.filter(\.security)
+            if events.isEmpty { Text("No retained security events") }
+            ForEach(events.prefix(6)) { Text($0.line).font(.callout) }
+        }
         Section("Exposure") {
+            LabeledContent("Paired workers", value: String(service.workerCount))
+            LabeledContent("SSH key", value: service.sshPort == nil ? "None active" : "One approved")
+            Button("Manage workers") { selection = .cluster }
             Text(service.active?.url ?? "Dashboard stopped")
             Text(service.active?.allowedClient ?? "No active client restriction")
             if tls {
@@ -233,10 +277,20 @@ struct ControlPanel: View {
                 serverActions
                 Button("Configure remote access") { selection = .remote }
             }
-        case .services:
-            ForEach(Page.destinations, id: \.self) { item in
-                Button { selection = item } label: { Label(item.rawValue, systemImage: item.icon) }
+            if simpleLogin { Text("Weak browser password enabled").foregroundStyle(.orange) }
+            if service.runningSites > 0 { Text("Websites are public on the LAN").foregroundStyle(.orange) }
+            LabeledContent("Remote access", value: service.remoteStatus)
+            Resources(monitor: monitor, server: service, path: wifi.connection, summary: true,
+                      count: rows.filter(\.running).count, security: service.events.filter(\.security).count)
+            serviceList(compact: true)
+            Section("Recent activity") {
+                if service.logs.isEmpty { Text("No recorded activity") }
+                ForEach(service.events.prefix(5)) { Text($0.line).font(.callout) }
+                Button("All events") { logSource = nil; selection = .logs }
             }
+        case .services:
+            Section("Dashboard") { serverActions }
+            serviceList(compact: false)
         case .monitor:
             Resources(monitor: monitor, server: service, path: wifi.connection)
         case .storage:
@@ -262,21 +316,22 @@ struct ControlPanel: View {
             LabeledContent("MLX", value: DashboardService.mlxAvailable ? "Dense models" : "Not installed")
             LabeledContent("llama.cpp", value: DashboardService.ggufAvailable ? "GGUF" : "Not installed")
             Text("Compute preferences request acceleration. Actual hardware execution is unverified.")
+            Text("Models are loaded temporarily. No persistent model library or per-model memory reading.")
             if tls { ModelControls(service: service) }
         case .cluster:
             Text(service.active?.url ?? "Local node offline")
+            LabeledContent("Local model", value: service.codes[.predict] == nil ? "No scalar model" : "Loaded")
+            LabeledContent("Processor cores", value: String(ProcessInfo.processInfo.processorCount))
             Text("Experimental scalar inference. Pairing checks the model and certificate. Availability is checked on request.")
             if tls { WorkerControls(service: service) }
         case .camera:
             LabeledContent("Permission", value: cameraPermission)
+            Text("Viewer count unavailable. Access is restricted to the approved HTTPS client with the camera grant.")
             if tls { CameraControls(service: service) }
         case .scripts:
             if service.active != nil { ScriptControls(scripts: service.scripts, enable: service.enableScripts) }
             else { Text("Start the dashboard to enable MicroPython.") }
-        case .logs:
-            Section("Server logs") {
-                ForEach(Array(service.logs.enumerated()), id: \.offset) { item in Text(item.element).font(.caption.monospaced()) }
-            }
+        case .logs: EmptyView()
         case .settings:
             Picker("Sample every", selection: $interval) {
                 ForEach([2, 5, 10, 30], id: \.self) { Text("\($0) seconds") }
@@ -296,25 +351,53 @@ struct ControlPanel: View {
         }
     }
 
-    var body: some View {
-        NavigationSplitView {
+    private var navigation: some View {
+        let activePages = Set(rows.filter(\.running).map { $0.id.page })
+        return NavigationSplitView {
             List(selection: $selection) {
                 ForEach(Page.groups, id: \.title) { group in
                     Section(group.title) {
                         ForEach(group.items, id: \.self) { item in
-                            NavigationLink(value: item) { Label(item.rawValue, systemImage: item.icon) }
+                            NavigationLink(value: item) {
+                                Label(item.rawValue, systemImage: item.icon)
+                                if activePages.contains(item) {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Active")
+                                }
+                            }
                         }
                     }
                 }
             }.navigationTitle("HomePad")
         } detail: {
-            Form { details }.id(page).navigationTitle(page.rawValue)
+            if page == .logs {
+                LogViewer(server: service, source: $logSource).navigationTitle(page.rawValue)
+            } else {
+                Form { details }.id(page).navigationTitle(page.rawValue)
+            }
         }
+    }
+
+    var body: some View {
+        Group {
+            if mode {
+                ServerDisplay(monitor: monitor, server: service, count: rows.filter(\.running).count, ip: wifi.ip, mode: $mode)
+            } else {
+                navigation
+            }
+        }
+
         .onChange(of: selection) { _ in secret = ""; showCode = false; passphrase = ""; message = "" }
         .safeAreaInset(edge: .top) {
             if service.cameraStarting || service.codes[.camera] != nil {
                 Button { service.disable(.camera) } label: {
-                    Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
+                    if phase == .active, service.codes[.camera] != nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        if let data = service.preview, let image = UIImage(data: data) {
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300).accessibilityLabel("Local camera preview")
+                        } else { Text("Waiting for a recent frame") }
+                    }
+                }
+                Label(service.cameraStarting ? "Cancel camera startup" : "Camera active · Stop now", systemImage: "video.fill")
                         .frame(maxWidth: .infinity).padding(10)
                 }.background(Color.red).foregroundStyle(.white).bold()
             }
@@ -363,7 +446,7 @@ struct ControlPanel: View {
         }
         .onChange(of: host) { _ in if service.desired != nil { stop() } }
         .onChange(of: phase) {
-            if $0 != .active { secret = ""; showCode = false }
+            if $0 != .active { mode = false; secret = ""; showCode = false }
             if $0 == .background { service.disable(.camera); passphrase = ""; stop() }
         }
     }
@@ -413,6 +496,13 @@ private struct CameraControls: View {
     var body: some View {
         Section("Camera · no audio or recording") {
             if service.cameraStarting || service.codes[.camera] != nil {
+                if phase == .active, service.codes[.camera] != nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        if let data = service.preview, let image = UIImage(data: data) {
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300).accessibilityLabel("Local camera preview")
+                        } else { Text("Waiting for a recent frame") }
+                    }
+                }
                 Label(service.cameraStarting ? "Starting camera" : "Camera active", systemImage: "video.fill").foregroundStyle(.red)
                 if phase == .active, let code = service.codes[.camera] { Text(code).monospaced() }
                 Button("Stop camera", role: .destructive) { service.disable(.camera) }
