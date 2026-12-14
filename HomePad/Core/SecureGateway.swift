@@ -70,8 +70,12 @@ import Security
         let local = NWConnection(to: .unix(path: path), using: .tcp)
         connections[id] = (incoming, local)
         for connection in [incoming, local] {
+            let isLocal = connection === local
             connection.stateUpdateHandler = { [weak self] state in
                 switch state {
+                // The Unix connection can report failure while its final
+                // receive or the corresponding TLS write is still in flight.
+                case .failed where isLocal: break
                 case .failed, .cancelled, .waiting: Task { @MainActor in self?.close(id) }
                 default: break
                 }
@@ -90,18 +94,44 @@ import Security
         source.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
             Task { @MainActor in
                 guard let self, self.connections[id] != nil else { return }
-                guard let data, !data.isEmpty, error == nil else { self.close(id); return }
+
+                if error != nil, self.connections[id]?.0 === source { self.close(id); return }
+                guard let data, !data.isEmpty else {
+                    if done || error != nil { self.finish(id, source: source) }
+                    else { self.pump(id, source, destination) }
+                    return
+                }
                 if self.connections[id]?.0 === source { self.received += data.count }
                 else { self.sent += data.count }
+                let final = done || error != nil
                 destination.send(content: data, completion: .contentProcessed { [weak self] error in
                     Task { @MainActor in
                         guard let self, self.connections[id] != nil else { return }
-                        if done || error != nil { self.close(id) }
+                        if error != nil { self.close(id) }
+                        else if final { self.finish(id, source: source) }
                         else { self.pump(id, source, destination) }
                     }
                 })
             }
         }
+    }
+
+    // A local EOF can follow the headers and body in separate receives.
+    // Give TLS a write-close before releasing the connection on peer EOF.
+    private func finish(_ id: UUID, source: NWConnection) {
+        guard let (client, local) = connections[id], source === local else {
+            close(id)
+            return
+        }
+        deadlines[id]?.cancel()
+        deadlines[id] = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            self?.close(id)
+        }
+        client.send(content: nil, contentContext: .finalMessage, isComplete: true,
+                    completion: .contentProcessed { [weak self] error in
+            if error != nil { Task { @MainActor in self?.close(id) } }
+        })
     }
 
     private func close(_ id: UUID) {

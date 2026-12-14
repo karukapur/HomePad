@@ -30,7 +30,14 @@ def check(host, port, context, password, grant=None, connect=None):
             response = connection.getresponse()
             if response.status != status:
                 raise RuntimeError(f"{path} expected {status}, received {response.status}")
+            expected = response.length
+            if expected is not None and expected > 1_048_576:
+                raise RuntimeError("Response too large")
             data = response.read(1_048_577)
+            if expected is not None and len(data) != expected:
+                raise RuntimeError(f"{path} truncated response, expected {expected} bytes, received {len(data)}")
+            if status == 200 and not data:
+                raise RuntimeError(f"{path} returned an empty body")
             if len(data) > 1_048_576:
                 raise RuntimeError("Response too large")
             print(path, status)

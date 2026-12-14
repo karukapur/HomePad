@@ -96,6 +96,26 @@ final class SecureTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(server.traffic.requests, 2)
         XCTAssertGreaterThan(server.traffic.received ?? 0, 0)
         XCTAssertGreaterThan(server.traffic.sent ?? 0, 0)
+        // Read complete TLS bodies even when the HTTP server closes immediately.
+        for i in 0..<8 {
+            let process = Process()
+            let file = URL(fileURLWithPath: root + "/response")
+            let page = i.isMultiple(of: 2)
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+            process.arguments = ["-fsS", "--noproxy", "*", "--max-time", "6", "--cacert", root + "/test.crt",
+                                 "-H", "Connection: close", "-u", "admin:" + password, "-o", file.path,
+                                 spec.url + (page ? "/" : "/api/overview")]
+            try process.run()
+            while process.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(process.terminationStatus, 0)
+            let body = try Data(contentsOf: file)
+            if page {
+                XCTAssertTrue(String(decoding: body.suffix(100), as: UTF8.self).contains("</html>"))
+            } else {
+                let data = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+                XCTAssertNotNil(data?["catalogue"])
+            }
+        }
         @MainActor func post(_ feature: String, _ code: String, _ body: String, _ status: Int, origin: String? = nil, base: String? = nil) async throws {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")

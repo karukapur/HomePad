@@ -5,7 +5,7 @@ The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Gene
 |Capability|Host evidence|Device evidence and remaining checks|
 |---|---|---|
 |Dashboard, Files, sites, Scripts|XCTest, Node and Chrome loopback|Recheck existing workflows after adding TLS|
-|HTTPS and Tailscale companion|TLS curl 401/200, trust mismatch and address policy|PKCS#12 import, exact interface bind, outside-Wi-Fi reachability, path change and reconnect|
+|HTTPS and Tailscale companion|TLS curl 401/200, trust mismatch and address policy|Physical IP SAN trust and tunnel binding passed from Android cellular. Path changes and reconnect pending|
 |Restricted SSH and scoped SFTP|ssh, ssh-keygen, sftp and modern scp|Keychain persistence, interruption, memory and repeated sessions|
 |SQLite|Encrypted images, HTTPS access policy and restores|Physical Data Protection passed. Verify relaunch|
 |Core ML|CPU-only demo prediction and cancellation|Local imports and hardware profiling|
@@ -24,3 +24,11 @@ Live follow-up on iPad13,4 with temporary debug setup over Wi-Fi. Rear VGA portr
 ### Native management, 2026-12-14
 
 Unsigned arm64 deployment target 16 built. Signed development variant with local MLX, llama.cpp and LinuxRunner (target 17) launched on an 11-inch iPad Pro. Temporary app-only review code selected detail pages, started a random-password loopback listener and sampled local requests. Observed dark and light landscape layouts, monitor graphs, restricted features without HTTPS, log filters, active and stopped states and dedicated display. Selection was programmatic. No claim of touch coverage, physical rotation, camera permission denial, VPN reachability, energy profile or accelerator execution. No simulator runtime available.
+
+### Cellular tailnet verification, December 14
+
+Both devices were signed into Tailscale. Android reported the approved shared IPv4 address, Wi-Fi off and mobile data enabled. A temporary test build of the updated split-view app on the iPad selected the utun address and bound the regular HomePad TLS gateway to it with the phone as its only peer. ADB carried bytes between the Mac test harness and Android toybox nc. TCP connections originated on Android, with the Mac verifying the iPad IP SAN and trusting just the short-lived fixture certificate for the test. TLS was never disabled. The harness checked dashboard HTML, address, HTTPS and tunnel fields, 401 without admin login, 200 for the authenticated dashboard and overview, 403 with a wrong prediction grant and the expected Core ML output near 15 for x=7. This tests connectivity and API behavior. Browser rendering on the phone, Android system certificate trust and automatic reconnection remain separate checks. No camera access during this test.
+
+A second run used persistent HTTPS connections for encrypted SQLite create, write, list, backup, delete and restore with content comparison. After a successful stop, replay returned 423. Read-only file listing, a scalar worker prediction and a restricted script command passed. The standard SSH client checked the fixture host key and ran uptime. SFTP uploaded, renamed, downloaded and removed a 65,536-byte random file. Downloaded bytes matched exactly. All service roots and grants were temporary. This single worker check exercises a remote request, without partitioning a model across devices.
+
+After correcting the gateway close sequence, the same Android relay passed four consecutive cycles using five new TLS connections per cycle. Each included a 401 status check, full dashboard HTML and overview, 403 prediction denial and a valid prediction. The client checked advertised body lengths. The isolated listener reported shutdown and the normal signed build was reinstalled and launched.

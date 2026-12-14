@@ -58,11 +58,22 @@ class ClientTests(unittest.TestCase):
             self.assertNotIn(b"Authorization:", received[0])
             self.assertIn(b"Authorization: Basic", received[1])
 
+    def test_truncated_dashboard(self):
+        with patch.object(http.client, "HTTPSConnection") as connection, patch("builtins.print"):
+            denial = Mock(status=401, length=0)
+            denial.read.return_value = b""
+            partial = Mock(status=200, length=4096)
+            partial.read.return_value = b"renderOverview"
+            connection.return_value.getresponse.side_effect = [denial, partial]
+            with self.assertRaisesRegex(RuntimeError, "truncated response"):
+                check("100.64.0.1", 8800, ssl.create_default_context(), "fixture")
+            self.assertEqual(connection.return_value.close.call_count, 2)
+
     def test_requests(self):
         with patch.object(http.client, "HTTPSConnection") as connection, patch("builtins.print"):
             session = connection.return_value
             def response(status, data):
-                reply = Mock(status=status)
+                reply = Mock(status=status, length=len(data))
                 reply.read.return_value = data
                 return reply
             session.getresponse.side_effect = [
