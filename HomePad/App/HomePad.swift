@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 
 struct ControlPanel: View {
     @StateObject private var service = DashboardService()
+    @State private var monitor = Monitor()
+    @AppStorage("sampleInterval") private var interval = 5
     @StateObject private var wifi = WiFi()
     @Environment(\.scenePhase) private var phase
     @AppStorage("dashboardPort") private var port = "8800"
@@ -55,7 +57,7 @@ struct ControlPanel: View {
             defer { busy = false }
             guard phase == .active, spec == self.spec else { return }
             do {
-                try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(secure: secure), identity: identity, device: snapshot)
+                try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(secure: secure), identity: identity, device: { [monitor] in monitor.device })
                 if phase == .background || spec != self.spec { stop() }
             } catch { message = "Start failed. Check identity, Keychain, network access and port." }
         }
@@ -226,7 +228,7 @@ struct ControlPanel: View {
         }
         switch page {
         case .overview:
-            Section(UIDevice.current.name) {
+            Section(UIDevice.current.name + " · HomePad " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")) {
                 LabeledContent("Dashboard", value: service.active == nil ? "Stopped" : "Running")
                 serverActions
                 Button("Configure remote access") { selection = .remote }
@@ -236,18 +238,10 @@ struct ControlPanel: View {
                 Button { selection = item } label: { Label(item.rawValue, systemImage: item.icon) }
             }
         case .monitor:
-            Section("Device") {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let d = snapshot()
-                    VStack(spacing: 10) {
-                        LabeledContent("Dashboard", value: service.active == nil ? "Offline" : "Running · \(service.uptime)s")
-                        LabeledContent("Battery", value: (d.battery.map { "\($0)%" } ?? "Unknown") + (d.charging.map { $0 ? " · Plugged in" : " · Unplugged" } ?? ""))
-                        LabeledContent("Thermal state", value: d.thermal)
-                        LabeledContent("Free space", value: d.storageFreeMb.map { "\($0) MiB" } ?? "Unavailable")
-                    }
-                }
-            }
-        case .storage: storage
+            Resources(monitor: monitor, server: service, path: wifi.connection)
+        case .storage:
+            DiskView(monitor: monitor)
+            storage
         case .remote: remote
         case .security: security
         case .database: if tls { database }
@@ -284,6 +278,9 @@ struct ControlPanel: View {
                 ForEach(Array(service.logs.enumerated()), id: \.offset) { item in Text(item.element).font(.caption.monospaced()) }
             }
         case .settings:
+            Picker("Sample every", selection: $interval) {
+                ForEach([2, 5, 10, 30], id: \.self) { Text("\($0) seconds") }
+            }
             Text("HomePad runs in the foreground. Server mode keeps the display awake while serving.")
             Button("Connection and restoration settings") { selection = .remote }
             Button("Browser credentials") { selection = .security }
@@ -326,6 +323,9 @@ struct ControlPanel: View {
             if case .success(let folder) = result { share(folder) }
             else { message = "Could not open that folder." }
         }
+        .task(id: "\(interval)-\(mode)-\(phase)-\(service.active?.url ?? "")") {
+            if phase == .active { await monitor.sample(service, interval: mode ? 30 : max(2, interval)) }
+        }
         .preferredColorScheme(mode ? .dark : nil)
         #if DEBUG
         .task {
@@ -352,7 +352,7 @@ struct ControlPanel: View {
         .onChange(of: secure) { _ in secret = ""; wanted = false }
         .onChange(of: mode) { UIApplication.shared.isIdleTimerDisabled = $0 && service.active != nil }
         .onChange(of: service.active) { if $0 == nil { mode = false } }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in service.pressure() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in monitor.pressure(); service.pressure() }
         .task(id: "\(busy)-\(secure)-\(restore)-\(wanted)-\(identity != nil)-\(phase)-\(spec?.url ?? "")-\(client)-\(service.active != nil)-\(attempts)") {
             guard !busy, secure, restore, wanted, identity != nil, !simpleLogin, phase == .active,
                   service.active == nil, spec != nil, attempts < 3 else { return }

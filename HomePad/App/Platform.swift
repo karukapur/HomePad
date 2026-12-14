@@ -33,9 +33,8 @@ enum Credentials {
     }
 }
 
-@MainActor func snapshot() -> Device {
+@MainActor func snapshot(free: Int? = nil) -> Device {
     let pad = UIDevice.current
-    let storage = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityKey])
     let thermal: String
     switch ProcessInfo.processInfo.thermalState {
     case .nominal: thermal = "Nominal"
@@ -47,12 +46,13 @@ enum Credentials {
     return Device(model: pad.model, system: pad.systemName + " " + pad.systemVersion, thermal: thermal,
         battery: pad.batteryLevel < 0 ? nil : Int((pad.batteryLevel * 100).rounded()),
         charging: pad.batteryState == .unknown ? nil : pad.batteryState != .unplugged,
-        storageFreeMb: storage?.volumeAvailableCapacity.map { Int64($0 / 1048576) })
+        storageFreeMb: free.map { Int64($0 / 1048576) })
 }
 
 final class WiFi: ObservableObject {
     @Published private(set) var ip: String?
     @Published private(set) var tunnel: String?
+    @Published private(set) var connection = "Unknown"
     private let paths = NWPathMonitor()
     private let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
     init() {
@@ -60,8 +60,13 @@ final class WiFi: ObservableObject {
             let address = Self.address(path)
             DispatchQueue.main.async { self?.ip = address }
         }
-        paths.pathUpdateHandler = { [weak self] _ in
-            DispatchQueue.main.async { self?.refreshTunnel() }
+        paths.pathUpdateHandler = { [weak self] path in
+            let kind = path.usesInterfaceType(.wifi) ? "Wi-Fi" : path.usesInterfaceType(.cellular) ? "Cellular" :
+                path.usesInterfaceType(.wiredEthernet) ? "Ethernet" : "Other"
+            DispatchQueue.main.async {
+                self?.connection = path.status == .satisfied ? kind : "Unavailable"
+                self?.refreshTunnel()
+            }
         }
         paths.start(queue: DispatchQueue(label: "HomePad.Path"))
         monitor.start(queue: DispatchQueue(label: "HomePad.WiFi"))
