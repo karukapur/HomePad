@@ -1,6 +1,6 @@
 # Port 8800 API subset
 
-All routes require Basic with username admin. Use the exact IP and port shown. No cross-origin permissions or cookies. Missing or wrong credentials challenge with 401. Invalid peers or Host receive 403. Unknown resources return 404. The status routes below reject query parameters and request bodies.
+Remote dashboard routes require exact-peer HTTPS and admin Basic except for the separately authenticated worker endpoint. Use the exact IP and port shown. No cross-origin permissions or cookies. Missing or wrong credentials challenge with 401. The gateway drops other peers. Invalid Host receives 403. A temporarily exhausted login budget returns 429. Unknown resources return 404. The status routes below reject query parameters and request bodies.
 
 |GET|Result|
 |---|---|

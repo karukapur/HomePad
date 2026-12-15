@@ -105,3 +105,7 @@ Clean clone of 08e6756 built unsigned with Xcode 27.2. Local object paths surviv
 ### Release hardening · December 15
 
 Remote web listeners require TLS and exact peer. Removed weak login and added ingress, trust and memory checks. See SECURITY_REVIEW for limits and open tests. Host 21 XCTest with optional synthetic GGUF and Chrome, two Node, four Python, unsigned generic iOS passed. No simulator or new device run. Preserve the installed app. Next check clean base packaging, migration, independent denial testing and tester gates.
+
+### Final alpha review
+
+480776d and sanitized equivalent de09e05 passed clean base host tests (20) and unsigned generic Release packaging. See RELEASE for exact hashes, commands and four gates. scripts/stage-source.py verified private source staging including eight locked SwiftPM checkouts. scripts/publication-copy.py rehearsed an isolated metadata rewrite and Gitleaks rescan. See LICENSING, TESTER, BRANDING and RELIABILITY. Chrome wrong-target race reproduced and regression passed. Safari automation disabled. Pending owner-controlled spare-device signing, actual elapsed renewal and expiry, higher build upgrade, 24/72 h trials and independent security and rights verification. No changes to installed app. Keep all prior independent phases deferred during stabilization.

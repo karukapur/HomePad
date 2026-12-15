@@ -11,6 +11,8 @@
 
 ## Unsigned IPA lab only
 
+Use the [step-by-step test guide](TESTER.md) on a spare device only. Preserve existing installations. Record refresh and expiry separately.
+
 Run `bash scripts/package-ipa.sh` from a clean Git checkout. In `.build/distribution`, run `shasum -a 256 -c SHA256SUMS` and compare revision.txt to the intended commit. A matching checksum verifies bytes against the manifest. Verify its origin separately. The unsigned archive cannot launch directly.
 
 There is no verified Windows build or Windows installation path. To **test** user signing on macOS or Windows, follow [AltServer setup](https://faq.altstore.io/altstore-classic/altserver) for your OS on an isolated test device. Install Classic, transfer the checked IPA to Files and try My Apps → +. Use only the vendor's signing UI. Follow [Classic's refresh guide](https://faq.altstore.io/altstore-classic/your-altstore) with AltServer reachable before expiry. Record the OS, tool versions, installed ID, first launch, HTTPS smoke, refresh and in-place upgrade. No successful HomePad Classic install is claimed. Never send account credentials to maintainers or a signing website.
