@@ -1,0 +1,25 @@
+name: Preview checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: brew install gitleaks
+      - run: gitleaks git --redact --log-opts="--all --full-history" --ignore-gitleaks-allow
+      - run: echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - run: sh scripts/test-https.sh
+      - run: node --test scripts/dashboard.test.cjs
+      - run: python3 scripts/test-tailnet-client.py
+      - run: python3 scripts/check-dependencies.py
+      - run: bash scripts/package-ipa.sh

@@ -29,6 +29,13 @@ if codesign -d "$app" 2>/dev/null; then
     echo "Unexpected signed executable" >&2
     exit 1
 fi
+# Generic device builds can keep absolute object paths in local symbols.
+xcrun strip -S -x "$app/HomePad"
+lipo -verify_arch arm64 "$app/HomePad"
+if LC_ALL=C grep -arlF '/Users/' "$app"; then
+    echo "Local user path in app" >&2
+    exit 1
+fi
 cd "$stage"
 ditto -c -k --norsrc --noextattr --keepParent Payload HomePad.ipa
 unzip -tq HomePad.ipa

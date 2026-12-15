@@ -95,3 +95,5 @@ Signed normal update installed and launched after confirmation, ending the tempo
 ### Preview tooling · December 15
 
 At 0279de9, 20 host XCTest with GGUF, two Node tests and four Python cases passed. Clean base clone with Chrome passed 19 XCTest on retry. An instrumented capture run timed out waiting for the download event. Keep this open for stress testing. Added local review export, package inventory and llhttp notice. First iPad review returned the expected prediction and restored the signed app. Next validate packaging and publication gates. Prior phase checklist remains active.
+
+Clean clone of 08e6756 built unsigned with Xcode 27.2. Local object paths survived inside the executable. Withhold that output. Stripping debug and local symbols removed all 791 home-path occurrences in a copy. Rebuild with the new package guard. Added read-only CI and dependency update configuration. Second physical run captured storage and prediction, restored normal signed app and verified launch on retry after an initial iPadOS refusal.
