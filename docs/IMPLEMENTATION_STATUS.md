@@ -91,3 +91,7 @@ Physical follow-up confirmed server identity reuse on manual start after reinsta
 Private services puts the live camera first, separates cards, labels the connection state and replaces the entry form with the preview during viewing. The sun and moon button switches light and dark mode. All palette choices remain available in navigation. See COMPATIBILITY_MATRIX for physical measurements and synthetic preview coverage.
 
 Signed normal update installed and launched after confirmation, ending the temporary camera test. Checked the embedded HTML against source and screened out temporary login and provisioning markers. The unsigned generic iOS build passed. All 20 XCTest cases including the new Chrome layout checks, two Node checks and four Python tests passed.
+
+### Preview tooling · December 15
+
+At 0279de9, 20 host XCTest with GGUF, two Node tests and four Python cases passed. Clean base clone with Chrome passed 19 XCTest on retry. An instrumented capture run timed out waiting for the download event. Keep this open for stress testing. Added local review export, package inventory and llhttp notice. First iPad review returned the expected prediction and restored the signed app. Next validate packaging and publication gates. Prior phase checklist remains active.
