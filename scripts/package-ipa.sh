@@ -30,7 +30,7 @@ ditto "$stage/DerivedData/Build/Products/Release-iphoneos/HomePad.app" "$app"
 test -x "$app/HomePad"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
 test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 16.0
-lipo -verify_arch arm64 "$app/HomePad"
+lipo "$app/HomePad" -verify_arch arm64
 if find "$app" \( -iname '*.wasm' -o -iname 'micropython*' -o -iname '*.gguf' -o -iname '*.p12' -o -iname '*.mobileprovision' -o -iname '*.pem' -o -iname '*.key' -o -iname '*.pfx' -o -iname '*.sqlite*' -o -iname '*.log' -o -name _CodeSignature \) | grep -q .; then
     echo 'Unexpected model, signing or identity material in app' >&2
     exit 1
@@ -41,7 +41,7 @@ if codesign -d "$app" 2>/dev/null; then
 fi
 # Generic device builds can keep absolute object paths in local symbols.
 xcrun strip -S -x "$app/HomePad"
-lipo -verify_arch arm64 "$app/HomePad"
+lipo "$app/HomePad" -verify_arch arm64
 if LC_ALL=C grep -arlF '/Users/' "$app"; then
     echo "Local user path in app" >&2
     exit 1
