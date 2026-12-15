@@ -1,6 +1,60 @@
 import Foundation
 import Network
 import Security
+import CFNetwork
+
+// Bound the bytes FlyingFox can accumulate before dispatch, including on reuse.
+// CFNetwork reads the head. Only unambiguous fixed-length requests may pass.
+struct RequestBudget {
+    let site: Bool
+    private var head = Data()
+    private var remaining = 0
+
+    init(site: Bool = false) { self.site = site }
+
+    mutating func accepts(_ bytes: Data) -> Bool {
+        var cursor = bytes.startIndex
+        while cursor < bytes.endIndex {
+            if remaining > 0 {
+                let n = min(remaining, bytes.endIndex - cursor)
+                remaining -= n
+                cursor += n
+                continue
+            }
+            let byte = bytes[cursor]
+            cursor += 1
+            guard head.count < 16384, byte != 0,
+                  byte != 10 || head.last == 13, head.last != 13 || byte == 10 else { return false }
+            head.append(byte)
+            guard byte == 10, head.suffix(4).elementsEqual([13,10,13,10]) else { continue }
+            let message = CFHTTPMessageCreateEmpty(nil, true).takeRetainedValue()
+            guard head.withUnsafeBytes({ CFHTTPMessageAppendBytes(message, $0.bindMemory(to: UInt8.self).baseAddress!, $0.count) }),
+                  CFHTTPMessageIsHeaderComplete(message),
+                  let text = String(data: head, encoding: .utf8) else { return false }
+            let lines = text.components(separatedBy: "\r\n")
+            guard lines.count <= 103 else { return false }
+            var length: Int?
+            for field in lines.dropFirst().dropLast(2) {
+                guard let separator = field.firstIndex(of: ":") else { return false }
+                let key = field[..<separator]
+                guard !key.isEmpty, key.utf8.allSatisfy({ $0 > 32 && $0 < 127 }) else { return false }
+                switch key.lowercased() {
+                case "transfer-encoding", "upgrade": return false
+                case "content-length":
+                    let value = field[field.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+                    guard length == nil, let size = Int(value), size >= 0, String(size) == value else { return false }
+                    length = size
+                default: break
+                }
+            }
+            let upload = lines[0].hasPrefix("PUT /api/files/upload?")
+            remaining = length ?? 0
+            guard remaining <= (site ? 0 : upload ? FileStore.maxUpload : 720000) else { return false }
+            head.removeAll(keepingCapacity: true)
+        }
+        return true
+    }
+}
 
 /// Network.framework terminates TLS. Only the approved peer reaches the
 /// sandbox-private Unix socket, where FlyingFox handles HTTP as usual.
@@ -15,8 +69,17 @@ import Security
     private var pending: CheckedContinuation<Void, Error>?
     private var stopped = false
     private let client: IPv4Address
+    private let site: Bool
+    private var budgets = [UUID: RequestBudget]()
+    private var activity = [UUID: TimeInterval]()
+    private static var total = 0
 
-    init(spec: Listener, identity: SecIdentity) throws {
+    static func admits(local: Int, total: Int, site: Bool) -> Bool {
+        local < (site ? 4 : 12) && total < (site ? 12 : 24)
+    }
+
+    init(spec: Listener, identity: SecIdentity, site: Bool = false) throws {
+        self.site = site
         guard let address = IPv4Address(spec.ip), let allowed = spec.allowedClient,
               let peer = IPv4Address(allowed), let local = sec_identity_create(identity),
               let port = NWEndpoint.Port(rawValue: spec.port) else { throw URLError(.badURL) }
@@ -64,11 +127,15 @@ import Security
     }
 
     private func accept(_ incoming: NWConnection) {
-        guard !stopped, connections.count < 12, case .hostPort(.ipv4(let ip), _) = incoming.endpoint,
+        guard !stopped, Self.admits(local: connections.count, total: Self.total, site: site), case .hostPort(.ipv4(let ip), _) = incoming.endpoint,
               ip.rawValue == client.rawValue else { incoming.cancel(); return }
         let id = UUID()
         let local = NWConnection(to: .unix(path: path), using: .tcp)
         connections[id] = (incoming, local)
+        Self.total += 1
+        budgets[id] = RequestBudget(site: site)
+        let opened = ProcessInfo.processInfo.systemUptime
+        activity[id] = opened
         for connection in [incoming, local] {
             let isLocal = connection === local
             connection.stateUpdateHandler = { [weak self] state in
@@ -85,8 +152,12 @@ import Security
         pump(id, incoming, local)
         pump(id, local, incoming)
         deadlines[id] = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(1800)) } catch { return }
-            self?.close(id)
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard let last = self?.activity[id] else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                if now - last >= 60 || now - opened >= 1800 { self?.close(id); return }
+            }
         }
     }
 
@@ -101,7 +172,11 @@ import Security
                     else { self.pump(id, source, destination) }
                     return
                 }
-                if self.connections[id]?.0 === source { self.received += data.count }
+                self.activity[id] = ProcessInfo.processInfo.systemUptime
+                if self.connections[id]?.0 === source {
+                    guard self.budgets[id]?.accepts(data) == true else { self.close(id); return }
+                    self.received += data.count
+                }
                 else { self.sent += data.count }
                 let final = done || error != nil
                 destination.send(content: data, completion: .contentProcessed { [weak self] error in
@@ -137,6 +212,9 @@ import Security
     private func close(_ id: UUID) {
         deadlines.removeValue(forKey: id)?.cancel()
         guard let pair = connections.removeValue(forKey: id) else { return }
+        Self.total -= 1
+        budgets[id] = nil
+        activity[id] = nil
         pair.0.cancel()
         pair.1.cancel()
     }

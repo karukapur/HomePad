@@ -16,7 +16,6 @@ struct ControlPanel: View {
     @StateObject private var wifi = WiFi()
     @Environment(\.scenePhase) private var phase
     @AppStorage("dashboardPort") private var port = "8800"
-    @AppStorage("useUsernameAsPassword") private var simpleLogin = false
     @AppStorage("allowedClient") private var client = ""
     @State private var choosing = false
     @State private var showCode = false
@@ -27,7 +26,7 @@ struct ControlPanel: View {
     @State private var secret = ""
     @State private var message = ""
 
-    @AppStorage("secureDashboard") private var secure = false
+    private let secure = true
     @AppStorage("tunnelOnly") private var tunnelOnly = false
     @AppStorage("restoreDashboard") private var restore = false
     @AppStorage("wantedDashboard") private var wanted = false
@@ -55,13 +54,13 @@ struct ControlPanel: View {
     }
 
     private func start() async {
-        guard !busy, let spec, !secure || (identity != nil && !simpleLogin) else { return }
+        guard !busy, let spec, identity != nil else { return }
         busy = true
         message = ""
         defer { busy = false }
         guard phase == .active, spec == self.spec else { return }
         do {
-            try await service.start(spec, password: simpleLogin ? DashboardService.username : Credentials.load(secure: secure), identity: identity, device: { [monitor] in monitor.device })
+            try await service.start(spec, password: Credentials.load(secure: secure), identity: identity, device: { [monitor] in monitor.device })
             if phase == .background || spec != self.spec { stop() }
         } catch { message = "Start failed. Check identity, Keychain, network access and port." }
     }
@@ -150,7 +149,7 @@ struct ControlPanel: View {
             } else {
                 Label(busy ? "Updating server…" : "Stopped", systemImage: "stop.circle").font(.headline)
                 if spec == nil { Text("Check the network, approved client and port in Remote Access.") }
-                else if secure && (identity == nil || simpleLogin) { Text("Import an identity and turn off the admin password shortcut.") }
+                else if identity == nil { Text("Import a trusted identity in Remote Access.") }
             }
             HStack(spacing: 16) {
                 if service.active != nil {
@@ -160,9 +159,7 @@ struct ControlPanel: View {
                 if page != .remote { Button("Remote access") { selection = .remote }.frame(minHeight: 44) }
             }
             Group {
-                if !(service.active?.secure ?? secure) { Text("Unencrypted HTTP · use only on isolated development Wi-Fi.") }
-                if simpleLogin { Text("Weak browser password shortcut enabled in Security.") }
-                if service.runningSites > 0 { Text("Websites are public on the LAN.") }
+                if service.runningSites > 0 { Text("Sites allow the approved client without a login.") }
             }.foregroundStyle(.orange).font(.footnote)
         }
     }
@@ -173,7 +170,7 @@ struct ControlPanel: View {
                                isExecuting: busy, trailingDial: true, confirmationAction: stopManually)
         } else {
             CircularHoldButton(title: "Start server", icon: "play.fill", style: .start,
-                               isEnabled: spec != nil && (!secure || (!simpleLogin && identity != nil)),
+                               isEnabled: spec != nil && identity != nil,
                                isExecuting: busy, trailingDial: true) {
                 guard service.active == nil, !busy else { return }
                 wanted = true
@@ -187,7 +184,7 @@ struct ControlPanel: View {
         Section("Dashboard service") {
             LabeledContent("Wi-Fi", value: wifi.ip ?? "Unavailable")
             Group {
-                Toggle("HTTPS · one approved client", isOn: $secure)
+                Text("HTTPS · one approved client")
                 if secure {
                     if savedIdentity {
                         Label("Identity saved on this iPad", systemImage: "lock.shield")
@@ -223,7 +220,7 @@ struct ControlPanel: View {
                         Button("Refresh tunnel address") { wifi.refreshTunnel() }
                         Text("Connect both devices in the official Tailscale app. Match this address to your iPad there. Enter the other device’s tailnet IPv4 below. Restrict access in your tailnet policy. An address alone cannot verify Tailscale or reachability. Website publishing is LAN only.")
                     }
-                    Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below and turn off the admin password shortcut. Unsaved identities must be reimported after relaunch.")
+                    Text("Use a certificate trusted by your browser for this exact IP. Enter the approved client IPv4 below. Unsaved identities must be reimported after relaunch.")
                     Toggle("Restore wanted dashboard after identity import", isOn: $restore)
                 }
             }.disabled(busy || service.active != nil)
@@ -232,11 +229,11 @@ struct ControlPanel: View {
                 TextField("1024–65535", text: $port).keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing).disabled(busy || service.active != nil)
             }
-            DisclosureGroup(client.isEmpty ? (secure ? "Dashboard access · client required" : "Dashboard access · Private LAN") : "Dashboard access · " + client) {
+            DisclosureGroup(client.isEmpty ? "Dashboard access · client required" : "Dashboard access · " + client) {
                 TextField("Allowed client IPv4", text: $client)
                     .keyboardType(.decimalPad).autocorrectionDisabled()
                     .disabled(busy || service.active != nil)
-                Text(secure ? "Enter the exact approved client address on the selected network. TLS and login are required." : "Enter your Mac’s Wi-Fi address to limit dashboard access to that address. Leave blank for the private LAN. Websites remain visible on the LAN.").foregroundStyle(.secondary)
+                Text("Enter the exact approved client address. TLS and login are required.").foregroundStyle(.secondary)
             }
             serverActions
         }
@@ -246,12 +243,7 @@ struct ControlPanel: View {
 
     @ViewBuilder private var security: some View {
         Section("Browser login · admin") {
-            Toggle("Use admin as password", isOn: $simpleLogin)
-                .disabled(busy || service.active != nil)
-                .onChange(of: simpleLogin) { _ in secret = "" }
-            if simpleLogin {
-                Text("Anyone who can reach the dashboard can guess this login. Use only on isolated Wi-Fi.").foregroundStyle(.orange)
-            } else {
+            Group {
                 Button(secret.isEmpty ? "Reveal password" : "Hide password") {
                     do { secret = secret.isEmpty ? try Credentials.load(secure: secure) : "" }
                     catch { message = "Keychain unavailable" }
@@ -323,7 +315,7 @@ struct ControlPanel: View {
                     Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
                     Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
                 } else {
-                    Text("HTTP exposes files and codes to network observers. Share test files only on isolated Wi-Fi. Anyone with the code and login can access the shared folder.")
+                    Text("Anyone with the code and login can access the shared folder.")
                     Button("Share HomePad Files · Read and write") { share() }
                     Button("Choose folder · Read only") { choosing = true }
                 }
@@ -333,7 +325,7 @@ struct ControlPanel: View {
             }
             Section("Websites") {
                 LabeledContent("Running sites", value: String(service.runningSites))
-                Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to your local network without a password, even after file sharing ends.")
+                Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to the approved HTTPS client without a password, even after file sharing ends.")
                 Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
                     .disabled(service.runningSites == 0)
             }
@@ -513,17 +505,16 @@ struct ControlPanel: View {
                     } catch { message = "Unlock the iPad to access the saved identity." }
                 }
                 UIDevice.current.isBatteryMonitoringEnabled = true
-                if CommandLine.arguments.contains("--use-username-as-password") { simpleLogin = true }
+                UserDefaults.standard.removeObject(forKey: "useUsernameAsPassword")
             }
         .onChange(of: client) { _ in wanted = false }
         .onChange(of: port) { _ in wanted = false }
         .onChange(of: tunnelOnly) { _ in wanted = false }
-        .onChange(of: secure) { _ in secret = ""; wanted = false }
         .onChange(of: mode) { UIApplication.shared.isIdleTimerDisabled = $0 && service.active != nil }
         .onChange(of: service.active) { if $0 == nil { mode = false } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in monitor.pressure(); service.pressure() }
         .task(id: "\(busy)-\(secure)-\(restore)-\(wanted)-\(identity != nil)-\(phase)-\(spec?.url ?? "")-\(client)-\(service.active != nil)-\(attempts)") {
-            guard !busy, secure, restore, wanted, identity != nil, !simpleLogin, phase == .active,
+            guard !busy, secure, restore, wanted, identity != nil, phase == .active,
                   service.active == nil, spec != nil, attempts < 3 else { return }
             do { try await Task.sleep(for: .seconds(2 << attempts)) } catch { return }
             guard !busy, service.active == nil, !Task.isCancelled else { return }
@@ -564,7 +555,7 @@ private struct ScriptControls: View {
                 }
                 Button("Turn off scripts", role: .destructive) { scripts.disable() }
             } else {
-                Text("Anyone with the login and script code can run MicroPython on this iPad. HTTP exposes both codes. Use only trusted scripts on isolated Wi-Fi.")
+                Text("Anyone with the login and script code can run MicroPython on this iPad. Use only trusted scripts.")
                 Button("Allow scripts for 30 minutes") { enable(); reveal = true }
             }
         }

@@ -4,6 +4,27 @@ import XCTest
 import Security
 
 final class SecureTests: XCTestCase {
+    @MainActor func testIngress() {
+        XCTAssertFalse(SecureGateway.admits(local: 12, total: 12, site: false))
+        XCTAssertFalse(SecureGateway.admits(local: 4, total: 4, site: true))
+        XCTAssertFalse(SecureGateway.admits(local: 0, total: 24, site: false))
+        XCTAssertFalse(DashboardService.canInfer(headroom: 127 * 1048576))
+        let get = "GET / HTTP/1.1\r\nHost: localhost\r\n"
+        var budget = RequestBudget()
+        for byte in ("PUT /api/files/upload?path=x HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata" + get + "\r\n").utf8 {
+            XCTAssertTrue(budget.accepts(Data([byte])))
+        }
+        for header in ["Content-Length: 720001", "Content-Length: 1\r\nContent-Length: 1",
+                       "Transfer-Encoding: chunked", "X: " + String(repeating: "a", count: 16384)] {
+            var invalid = RequestBudget()
+            XCTAssertFalse(invalid.accepts(Data((get + header + "\r\n\r\n").utf8)))
+        }
+        var upload = RequestBudget()
+        XCTAssertFalse(upload.accepts(Data("PUT /api/files/upload?path=x HTTP/1.1\r\nContent-Length: 4294967297\r\n\r\n".utf8)))
+        var site = RequestBudget(site: true)
+        XCTAssertFalse(site.accepts(Data((get + "Content-Length: 1\r\n\r\n").utf8)))
+    }
+
     func testLimits() {
         var budget = LoginBudget()
         for _ in 0..<10 { XCTAssertTrue(budget.check(peer: "A", valid: false, now: 0)) }
@@ -13,6 +34,8 @@ final class SecureTests: XCTestCase {
         XCTAssertNil(Listener(ip: "100.64.1.1", port: 8800))
         XCTAssertNil(Listener(ip: "100.64.1.1", port: 8800, allowedClient: "10.0.0.1", secure: true))
         XCTAssertEqual(Listener(ip: "100.64.1.1", port: 8800, allowedClient: "100.127.1.2", secure: true)?.url, "https://100.64.1.1:8800")
+        for id in 0..<60 { XCTAssertTrue(budget.check(peer: String(id), valid: false, now: 61)) }
+        XCTAssertFalse(budget.check(peer: "other", valid: true, now: 62))
         XCTAssertFalse(Listener.isSharedAddress("100.128.0.1"))
     }
 
@@ -79,6 +102,7 @@ final class SecureTests: XCTestCase {
         let records = try XCTUnwrap(items as? [[String: Any]])
         let identity = try XCTUnwrap(records.first?[kSecImportItemIdentity as String]) as! SecIdentity
         let spec = Listener(ip: "127.0.0.1", port: UInt16.random(in: 30000...48000), allowedClient: "127.0.0.1", secure: true)!
+        XCTAssertThrowsError(try Worker.validate(identity, for: "192.168.1.5"))
         let server = DashboardService(siteDirectory: URL(fileURLWithPath: root + "/sites"))
         let password = UUID().uuidString
         try await server.start(spec, password: password, identity: identity) {
@@ -96,6 +120,29 @@ final class SecureTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(server.traffic.requests, 2)
         XCTAssertGreaterThan(server.traffic.received ?? 0, 0)
         XCTAssertGreaterThan(server.traffic.sent ?? 0, 0)
+        let fixture = URL(fileURLWithPath: root + "/nas")
+        let folder = fixture.appendingPathComponent("demo")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("public".utf8).write(to: folder.appendingPathComponent("index.html"))
+        server.enableFiles(store: try FileStore(directory: fixture), readOnly: false)
+        let sitePort = Int.random(in: 9200...9999)
+        let siteURL = "https://127.0.0.1:\(sitePort)/"
+        for path in ["publish?id=demo&path=demo&port=\(sitePort)", "start?id=demo", "visit"] {
+            let curl = Process(), pipe = Pipe()
+            curl.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+            let visit = path == "visit"
+            curl.arguments = ["-fsS", "--noproxy", "*", "--max-time", "6", "--cacert", root + "/test.crt"]
+                + (visit ? [siteURL] : ["-X", "POST", "-u", "admin:" + password, "-H", "Origin: " + spec.url,
+                    "-H", "X-HomePad-Key: " + (server.fileCode ?? ""), spec.url + "/api/deploys/" + path])
+            curl.standardOutput = pipe
+            try curl.run()
+            while curl.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(curl.terminationStatus, 0)
+            if visit { XCTAssertEqual(pipe.fileHandleForReading.readDataToEndOfFile(), Data("public".utf8)) }
+        }
+        await server.stopWebsites()
+        await server.disableFiles()
+        XCTAssertEqual(server.runningSites, 0)
         // Read complete TLS bodies even when the HTTP server closes immediately.
         for i in 0..<8 {
             let process = Process()

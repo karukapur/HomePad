@@ -2,7 +2,7 @@
 
 HomePad.xcodeproj builds the iPad SwiftUI app and links the local HomePadCore package. Keeping the dashboard in the package resource bundle allows the same listener and exact HTML to run under macOS XCTest. HomePad/App contains platform-specific code. No runtime host, external assets or build script.
 
-The ControlPanel owns one DashboardService. Start uses a device-only Keychain secret by default and a validated Wi-Fi endpoint. The local development toggle substitutes the username for the password without overwriting Keychain. The launch argument `--use-username-as-password` enables that persistent preference. Port persists in AppStorage. The main actor serializes lifecycle transitions. An identical desired configuration is a no-op. A changed endpoint cancels the old task and waits for exit before binding. A generation number rejects stale startup callbacks. Active is set after FlyingFox signals readiness and cleared on termination. The service owns its task and in-memory logs. A future second service should have independent reconciliation and cancellation.
+The ControlPanel owns one DashboardService. Remote startup requires a device-only Keychain secret, identity and exact peer. Legacy weak preferences and launch arguments have no effect. The main actor serializes transitions. Changed endpoints cancel the previous listener and a generation number rejects stale callbacks. Active requires both FlyingFox and gateway readiness.
 
 FlyingFox handles HTTP and socket I/O. A fixed route switch accepts authenticated, bodyless dashboard GET requests and delegates the optional files API to a separate actor. There is no arbitrary file mapping. Read-only handlers sample UIDevice, volume capacity and ProcessInfo. Missing readings are omitted. Browser polling uses the combined overview every three seconds and clears service state after a failure. No telemetry.
 
@@ -22,7 +22,7 @@ DashboardService owns Scripts. Only the iPad can issue a temporary independent g
 
 PythonRun creates a nonpersistent WKWebView for each run. A local module worker loads bundled WebAssembly through a blob URL. Source and device JSON travel as data. There is no native message handler or NAS mount. The worker deadline is five seconds and a Swift watchdog covers WebKit startup and failure after eight seconds. The view is discarded at completion. Console output stays in the temporary script session and never enters server logs.
 
-The dashboard optionally restricts authenticated routes by literal peer IPv4. Website listeners retain their separate publication policy. No proxy headers participate in access checks. The browser catalogue combines a fixed list of local routes with overview state. Unsupported packages supply labels only.
+HTTPS listeners restrict routes by literal peer IPv4. No forwarding headers participate in access checks. Sites serve the approved IP without dashboard credentials.
 
 Playback follows Homedroid FileBrowser.kt’s distinction between supported inline media and attachments. It holds one validated file descriptor per granted client IP and reads at independent offsets in chunks up to 64 KiB. This avoids reopening a replaced file on seek. Playback tokens live in the current FileShare actor. Each chunk checks for revocation. New playback from the same peer replaces the old ticket. Share termination invalidates grants independently of pending HTTP responses.
 

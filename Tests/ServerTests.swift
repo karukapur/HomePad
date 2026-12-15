@@ -6,12 +6,12 @@ final class ServerTests: XCTestCase {
         for ip in ["0.0.0.0","8.8.8.8","172.32.1.1","10.2..1","10.0.1.01"] {
             XCTAssertNil(Listener(ip: ip, port: 8800))
         }
-        XCTAssertNotNil(Listener(ip: "192.168.1.5", port: 8800))
+        XCTAssertNil(Listener(ip: "192.168.1.5", port: 8800))
         XCTAssertNil(Listener(ip: "10.0.0.1", port: 80))
         for client in ["", "100.64.1.1", "127.0.0.1", "1.1.1.1", "10.0.0.999"] {
             XCTAssertNil(Listener(ip: "10.0.0.1", port: 8800, allowedClient: client))
         }
-        XCTAssertNotNil(Listener(ip: "10.0.0.1", port: 8800, allowedClient: "10.0.0.2"))
+        XCTAssertNil(Listener(ip: "10.0.0.1", port: 8800, allowedClient: "10.0.0.2"))
     }
 
     @MainActor func testLiveDashboard() async throws {
@@ -65,12 +65,9 @@ final class ServerTests: XCTestCase {
         await server.stop()
         XCTAssertNil(server.active)
         do { _ = try await request("/"); XCTFail("still listening") } catch {}
-        try await server.start(spec, password: "admin", device: sample)
-        let simple = try await request("/api/status", "admin")
-        XCTAssertEqual(simple.0, 200)
-        let old = try await request("/api/status", password)
-        XCTAssertEqual(old.0, 401)
-        XCTAssertEqual(server.active, spec)
-        await server.stop()
+        for weak in ["admin", "", String(repeating: "x", count: 24)] {
+            do { try await server.start(spec, password: weak, device: sample); XCTFail("weak login") } catch {}
+            XCTAssertNil(server.active)
+        }
     }
 }

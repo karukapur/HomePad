@@ -3,13 +3,14 @@ import XCTest
 
 final class FileTests: XCTestCase {
     @MainActor func testFileAPI() async throws {
+        let password = UUID().uuidString
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try FileStore(directory: root)
         let server = DashboardService(siteDirectory: root.appendingPathComponent(".sites"))
         let spec = Listener(ip: "127.0.0.1", port: UInt16.random(in: 30000...48000))!
-        try await server.start(spec, password: "admin") {
+        try await server.start(spec, password: password) {
             Device(model: "Test", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)
         }
         let session = URLSession(configuration: .ephemeral)
@@ -19,7 +20,7 @@ final class FileTests: XCTestCase {
             var request = URLRequest(url: URL(string: spec.url + "/api/files/" + route)!, timeoutInterval: 20)
             request.httpMethod = body != nil ? "PUT" : route.hasPrefix("list") || route.hasPrefix("download") ? "GET" : "POST"
             request.httpBody = body
-            request.setValue("Basic " + Data("admin:admin".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+            request.setValue("Basic " + Data("admin:\(password)".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
             request.setValue(origin ?? spec.url, forHTTPHeaderField: "Origin")
             request.setValue(code, forHTTPHeaderField: "X-HomePad-Key")
             if confirm { request.setValue("delete", forHTTPHeaderField: "X-HomePad-Confirm") }
@@ -37,6 +38,7 @@ final class FileTests: XCTestCase {
             runner.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             runner.arguments = ["node", "scripts/files-browser.cjs"]
             var env = ProcessInfo.processInfo.environment
+            env["HOMEPAD_FIXTURE_PASSWORD"] = password
             env["HOMEPAD_FIXTURE_URL"] = spec.url
             env["HOMEPAD_FIXTURE_CODE"] = code
             server.enableScripts()
@@ -94,7 +96,7 @@ final class FileTests: XCTestCase {
         try Data([0]).write(to: clip, options: .atomic)
         @MainActor func readRange(_ range: String, _ expected: Int, _ bytes: Data = Data()) async throws {
             var req = URLRequest(url: URL(string: spec.url + "/api/files/stream?ticket=" + token)!)
-            req.setValue("Basic " + Data("admin:admin".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+            req.setValue("Basic " + Data("admin:\(password)".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
             req.setValue(range, forHTTPHeaderField: "Range")
             let (data,response) = try await session.data(for: req)
             let http = response as! HTTPURLResponse

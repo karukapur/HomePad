@@ -17,6 +17,17 @@ struct Worker {
         self.password = password
     }
 
+    // Check suitability locally. Each client must independently establish trust.
+    static func validate(_ identity: SecIdentity, for ip: String) throws {
+        var certificate: SecCertificate?
+        var trust: SecTrust?
+        guard SecIdentityCopyCertificate(identity, &certificate) == errSecSuccess, let certificate,
+              SecTrustCreateWithCertificates(certificate, SecPolicyCreateSSL(true, ip as CFString), &trust) == errSecSuccess,
+              let trust, SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess,
+              SecTrustSetAnchorCertificates(trust, [certificate] as CFArray) == errSecSuccess,
+              SecTrustEvaluateWithError(trust, nil) else { throw URLError(.serverCertificateUntrusted) }
+    }
+
     static func fingerprint(_ identity: SecIdentity) throws -> String {
         var cert: SecCertificate?
         guard SecIdentityCopyCertificate(identity, &cert) == errSecSuccess, let cert else { throw URLError(.badServerResponse) }

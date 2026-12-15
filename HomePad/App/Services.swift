@@ -128,7 +128,7 @@ extension DashboardService {
             row(.ssh, "Networking", "SwiftNIO SSH", "Restricted commands · SFTP " + sftpMode, sshPort != nil,
                 (active?.ip ?? "") + ":" + String(sshPort ?? 0), secure),
             row(.files, "File and storage", "FileStore", "Temporary folder grant", fileCode != nil, url + "/api/files/", web),
-            row(.sites, "File and storage", "FlyingFox", "\(runningSites) public LAN sites · manage in browser", runningSites > 0, "Per-site ports", web),
+            row(.sites, "File and storage", "FlyingFox", "\(runningSites) client-restricted sites · manage in browser", runningSites > 0, "Per-site ports", web),
             row(.database, "Databases", "SQLite", "Encrypted record access", codes[.database] != nil, url + "/api/v1/database", secure),
             row(.ai, "AI and computation", ai, modelLoading ? "Loading model" : inferenceActive ? "Inference in progress" : "One trusted model",
                 gguf || codes[.predict] != nil, url + (gguf ? "/v1/completions" : "/api/v1/predict"), secure),
@@ -214,7 +214,7 @@ struct ServerDisplay: View {
                     MetricTile("Thermal", monitor.device.thermal, "thermometer")
                 }
                 if server.active?.secure == false { Text("Unencrypted HTTP · trusted development LAN only").foregroundStyle(.orange) }
-                if server.runningSites > 0 { Text("Public LAN websites active").foregroundStyle(.orange) }
+                if server.runningSites > 0 { Text("Client-restricted websites active").foregroundStyle(.orange) }
                 if let issue = server.events.first(where: { $0.severity != "Info" }) { Text("Last warning · " + issue.line).foregroundStyle(.orange) }
                 Text("Keep HomePad in the foreground.").foregroundStyle(.secondary)
                 Button("Return to management") { mode = false }.buttonStyle(.borderedProminent).controlSize(.large)

@@ -11,14 +11,14 @@ HomePad is an open-source personal server platform for compatible Apple devices,
 ## First connection
 
 1. Download the source, open `HomePad.xcodeproj` and let Xcode resolve packages. [Select your team, set a unique bundle ID and run on the iPad](#install-on-your-ipad).
-2. In **Remote Access**, [configure HTTPS](#set-up-https) with a trusted identity and the approved client's exact IPv4. Leave the weak password shortcut off. For a short smoke test without a certificate, use only isolated development Wi-Fi and disposable HTTP credentials. HTTP exposes passwords, grants and data.
+2. In **Remote Access**, [configure HTTPS](#set-up-https) with a trusted identity and the approved client's exact IPv4.
 3. On **Overview**, hold Start server for five seconds. Keep HomePad visible. In **Security**, reveal the password briefly. Open the displayed address on that client and sign in as `admin`. Stop at any certificate warning.
 4. Watch uptime change. Stop the server on the iPad and confirm the browser disconnects. Close the private browser window. To try a transfer, restart and [share a disposable folder](#personal-nas).
 
 |What you can try|Evidence and limits|
 |---|---|
 |Supported in this preview|Native dashboard, bounded monitoring history, browser health and local controls. [iPad screens](docs/DEMO.md) and [host tests](docs/IMPLEMENTATION_STATUS.md).|
-|Development features|File sharing, media, static websites and foreground scripts. Chrome fixture tests cover the browser flow. **Published websites are public on the reachable LAN**, independent of dashboard login.|
+|Development features|File sharing, media, static websites and foreground scripts. Chrome fixture tests cover the browser flow. **Published websites are available over HTTPS to the approved IP**, independent of dashboard login.|
 |Experimental, physically exercised|Exact-peer HTTPS, restricted SSH/SFTP, encrypted SQLite records, rear camera, Core ML, cellular tailnet access and Mac-to-iPad scalar jobs. Some checks used isolated harnesses.|
 |Optional builds|llama.cpp text generation, iPadOS 17+ MLX dense inference and a single-use LinuxRunner diagnostic. [Physical measurements](docs/BENCHMARKS.md). No pretrained weights included.|
 |Planned or untested|Broader hardware coverage, VPN recovery and multiple physical workers. [Roadmap](ROADMAP.md).|
@@ -64,16 +64,16 @@ Node 20+ is only needed for the dashboard checks. The generic build is unsigned 
 1. Connect and unlock the iPad, trust the Mac and pair in Xcode. Under Settings → Privacy & Security on the iPad, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device), restart and confirm.
 2. In Xcode settings add your Apple Account. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Rebuild and install in place within seven days.
 3. Select the HomePad scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
-4. After configuring HTTPS or isolating a development network, hold the green Start server circle for five seconds. Release early to cancel. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
+4. After configuring HTTPS, hold the green Start server circle for five seconds. Release early to cancel. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
 
-The default password is randomly generated. For isolated development only, stop the server and enable **Use admin as password** to use `admin` for both fields. Anyone who can reach HomePad can guess this login. The setting persists on the device. Disable it while stopped to restore the Keychain password.
+Security → Reveal password creates or reads a device-only random Keychain credential. Stop, then choose Generate new password to revoke a cached credential before restarting. Closing a tab alone cannot revoke it.
 
 ## Verify from another computer
 
 Open the exact URL displayed in HomePad in a private browser window. Log in as **admin**. Check uptime changes, toggle light and dark with the sun or moon in the header, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
 
 ```sh
-read 'url?Dashboard URL including http and port: '
+read 'url?Dashboard URL including https and port: '
 curl -i "${url%/}/api/status"
 curl --fail --user admin "${url%/}/api/overview"
 ```
@@ -96,12 +96,12 @@ One upload at a time, 4 GiB per file, 256 MiB free-space reserve checked before 
 1. Start HomePad and share **HomePad Files** in read/write mode. Connect in the dashboard’s **Files** tab with the temporary code.
 2. In **Websites**, click **Upload site folder** and select [examples/hello-ipad](examples/hello-ipad). Or open an existing NAS subfolder with an index.html and choose **Deploy folder**.
 3. Choose a lowercase site name and unused port from 8000 through 9999, excluding the dashboard port. Enable single-page routing only if a client-side router needs it. Click **Deploy copy**.
-4. Click **Start**, confirm LAN exposure and open the displayed URL. The example shows the iPad address and a sunrise illustration. Click Refresh in Websites for recent request logs.
+4. Click **Start**, confirm access from the approved client and open the displayed URL. The example shows the iPad address and a sunrise illustration. Click Refresh in Websites for recent request logs.
 5. To update, stop that site, select Redeploy, supply the updated folder and deploy under the same name. Start it again. Other sites continue running. Remove deletes only the deployed copy. Each folder upload creates a new source folder in HomePad Files.
 
-**Anyone who can reach the site on the private network can read its published files.** Ending file sharing leaves running sites online. Use Stop all websites on the iPad or stop the dashboard to take them offline. Keep HomePad in the foreground. After a restart, saved sites are stopped.
+**The approved IP can read the HTTPS site without a login. Publish only public content.** Ending file sharing leaves running sites online. Use Stop all websites on the iPad or stop the dashboard to take them offline. Keep HomePad in the foreground. After a restart, saved sites are stopped.
 
-Publish the built output with index.html at the root. HTML, CSS, JS modules, JSON, common images, fonts, PDF, text, XML, web manifests, Wasm, MP3 and MP4 are supported. Unrecognized extensions, links and hidden entries are skipped. Maximum 12 sites, 256 MiB of assets and 2,000 entries per deployment. Allow room for both source and copy. No server-side scripts, package installation, HTTPS or public tunnels.
+Publish the built output with index.html at the root. HTML, CSS, JS modules, JSON, common images, fonts, PDF, text, XML, web manifests, Wasm, MP3 and MP4 are supported. Unrecognized extensions, links and hidden entries are skipped. Maximum 12 sites, 256 MiB of assets and 2,000 entries per deployment. Allow room for both source and copy. No server-side scripts, package installation or public tunnels.
 
 ## Verification scope
 
@@ -128,9 +128,9 @@ Each MicroPython run starts fresh. Use print for output. Keep source and standar
 
 ## Dashboard access
 
-Before starting the server, expand **Dashboard access** on iPad. Optionally enter the Mac’s private Wi-Fi IPv4 address. Only requests from that address can then reach dashboard routes, including Files and Scripts. The login remains required. Clear the field while stopped if the address changes. This setting leaves separately published websites accessible on the LAN.
+Before starting the server expand **Dashboard access** and enter the exact approved client IPv4. Update the address while stopped if it changes. Websites use the same peer restriction on separate ports.
 
-Use development HTTP only on isolated local Wi-Fi. HTTPS has separate credentials and requires an approved peer. Homedroid Desktop pairing remains unavailable. Never forward HTTP ports. See the [connectivity review](docs/REUSE_DECISIONS.md).
+Only loopback test fixtures can select HTTP. Remote listeners require HTTPS. Never forward ports. See the [connectivity review](docs/REUSE_DECISIONS.md).
 
 ## App catalogue
 
@@ -157,7 +157,7 @@ Keep HomePad in the foreground. Enable services only with trusted clients. To re
 ### Set up HTTPS
 
 1. Obtain a password-protected PKCS#12 file containing a unique server identity and private key, at most 64 KiB. Use an IP subject alternative name for the iPad's actual IPv4 address and serverAuth usage. Have the issuing CA trusted by the client. Transfer the file securely to local Files. Keep the passphrase separate. Never commit either. Use a leaf issued by a CA your client already trusts or explicitly validate a private test certificate out of band.
-2. Stop HomePad. Disable **Use admin as password**, turn on **HTTPS · one approved client**, enter the PKCS#12 password and import the identity. Expand Dashboard access and enter the client’s exact IPv4. Start the server. Check the displayed IP and port, reveal the separate HTTPS password and sign in as admin. Stop if the browser reports a certificate error.
+2. Stop HomePad. Enter the PKCS#12 password and import the identity. Expand Dashboard access and enter the client’s exact IPv4. Start the server. Check the displayed IP and port, reveal the separate HTTPS password and sign in as admin. Stop if the browser reports a certificate error.
 3. Check that `curl -i https://IP:8800/api/status` returns 401 and `curl --user admin https://IP:8800/api/overview` prompts for the password then returns JSON. Substitute the actual endpoint. With a private CA add `--cacert /path/to/ca.pem`. A different peer must fail to connect. Never use insecure certificate bypasses.
 4. Open **Private services**. Each grant is independent, lasts up to 30 minutes and requires local approval. Stop the dashboard to revoke all. For reuse after relaunch, choose **Remember identity on this iPad** in Remote Access after import. Otherwise import again on each launch. Stop the listener and use **Forget saved identity** before replacing a saved certificate. Remembering a key does not enable automatic restoration or renew expired certificates. No services start at boot. Restoring the listener never restores service grants.
 

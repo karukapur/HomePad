@@ -101,3 +101,7 @@ Clean clone of 08e6756 built unsigned with Xcode 27.2. Local object paths surviv
 ### Alpha assessment · December 15
 
 9534f5e passed a clean unsigned Release build, ZIP and checksum verification, HomePad.cdx.json generation, path guard, Gitleaks Payload review, 19 base host XCTest, two Node and four Python tests. Tutorial patch and isolated OpenSSH rehearsal passed separately. No simulator or hosted Actions run. See [release gates](RELEASE.md), [security review](SECURITY_REVIEW.md), [physical results](BENCHMARKS.md) and [screen tour](DEMO.md). Keep publication blocked pending identity, license, security, install and reliability decisions. Prior optional work remains independent.
+
+### Release hardening · December 15
+
+Remote web listeners require TLS and exact peer. Removed weak login and added ingress, trust and memory checks. See SECURITY_REVIEW for limits and open tests. Host 21 XCTest with optional synthetic GGUF and Chrome, two Node, four Python, unsigned generic iOS passed. No simulator or new device run. Preserve the installed app. Next check clean base packaging, migration, independent denial testing and tester gates.

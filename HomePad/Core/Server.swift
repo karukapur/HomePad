@@ -28,7 +28,7 @@ public struct Listener: Equatable {
             a[0] == 100 && (64...127).contains(a[1])
     }
     public init?(ip: String, port: UInt16, allowedClient: String? = nil, secure: Bool = false) {
-        guard port >= 1024, !secure || allowedClient != nil else { return nil }
+        guard port >= 1024, secure ? allowedClient != nil : ip == "127.0.0.1" else { return nil }
         self.secure = secure
         if secure && Self.isSharedAddress(ip) {
             guard let allowedClient, Self.isSharedAddress(allowedClient), ip != allowedClient else { return nil }
@@ -273,7 +273,7 @@ public struct Listener: Equatable {
     public func loadGGUF(url: URL, sha256: String, context: Int, cpuOnly: Bool) async {
         #if canImport(llama)
         guard active?.secure == true, !modelLoading, inference == nil, prediction == nil, languageModel == nil,
-              decoding == nil, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
+              decoding == nil, Self.canInfer() else { return }
         modelLoading = true
         let ticket = generation
         let start = ProcessInfo.processInfo.systemUptime
@@ -301,6 +301,7 @@ public struct Listener: Equatable {
                          body: Data(#"{"error":{"message":"Local generation unavailable","type":"server_error"}}"#.utf8))
         }
         #if canImport(llama)
+        guard Self.canInfer() else { return failure(.serviceUnavailable) }
         guard let engine = languageModel, decoding == nil else { return failure(.conflict) }
         let envelope = CompletionEnvelope()
         let streaming = input.stream == true
@@ -361,10 +362,15 @@ public struct Listener: Equatable {
         await loadModel(url: url, cpuOnly: cpuOnly)
     }
 
+    static func canInfer(headroom: Int? = ProcessReading.read().headroom) -> Bool {
+        (headroom ?? Int.max) >= 128 * 1048576 &&
+            ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+    }
+
     public func loadModel(url: URL? = nil, cpuOnly: Bool) async {
         guard active?.secure == true, !modelLoading, inference == nil, prediction == nil, languageModel == nil, decoding == nil else { return }
-        guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
-            record("Model load deferred due to heat")
+        guard Self.canInfer() else {
+            record("Model load deferred due to heat or memory")
             return
         }
         modelLoading = true
@@ -554,7 +560,7 @@ public struct Listener: Equatable {
                 if codes[feature] == code { lastWorker = node.endpoint.url + " · succeeded" }
             case .worker, .predict:
                 guard prediction == nil else { return reject(.conflict) }
-                guard let inference, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+                guard let inference, Self.canInfer()
                     else { return reject(.serviceUnavailable) }
                 let task = Task { try await inference.run(body) }
                 prediction = task
@@ -659,6 +665,7 @@ public struct Listener: Equatable {
     public func stop() async {
         certificateHash = ""
         loginDigest = nil
+        sites.identity = nil
         generation += 1
         gateway?.stop()
         gateway = nil
@@ -681,9 +688,13 @@ public struct Listener: Equatable {
     }
 
     public func start(_ spec: Listener, password: String, identity: SecIdentity? = nil, device: @escaping @MainActor () -> Device) async throws {
-        guard !spec.secure && password == Self.username || password.utf8.count >= 20 else { throw CocoaError(.fileReadNoPermission) }
+        guard (20...128).contains(password.utf8.count), Set(password.utf8).count >= 8 else { throw CocoaError(.fileReadNoPermission) }
         let credential = "Basic " + Data("\(Self.username):\(password)".utf8).base64EncodedString()
         let digest = SHA256.hash(data: Data(credential.utf8))
+        if spec.secure {
+            guard let identity else { throw URLError(.clientCertificateRequired) }
+            try Worker.validate(identity, for: spec.ip)
+        }
         let pin = try identity.map(Worker.fingerprint) ?? ""
         if desired == spec, server != nil, loginDigest == digest, certificateHash == pin { return }
         let ticket = generation + 1
@@ -695,6 +706,7 @@ public struct Listener: Equatable {
         let http: HTTPServer
         if spec.secure {
             guard let identity else { throw URLError(.clientCertificateRequired) }
+            sites.identity = identity
             certificateHash = pin
             let relay = try SecureGateway(spec: spec, identity: identity)
             gateway = relay
@@ -729,7 +741,7 @@ public struct Listener: Equatable {
             } else {
                 valid = header.utf8.count < 256 && SHA256.hash(data: Data(header.utf8)) == digest
             }
-            if !header.isEmpty, await self?.permit(peer, valid: valid) != true {
+            if await self?.permit(peer, valid: valid || header.isEmpty) != true {
                 return HTTPResponse(statusCode: .tooManyRequests)
             }
             guard valid else {

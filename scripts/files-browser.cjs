@@ -5,39 +5,41 @@ const fs = require('node:fs');
 (async () => {
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
-    const page = await browser.newPage({httpCredentials:{username:'admin',password:'admin'}});
+    const page = await browser.newPage({httpCredentials:{username:'admin',password:process.env.HOMEPAD_FIXTURE_PASSWORD}});
     page.setDefaultTimeout(6000);
     page.on('pageerror', error => console.error(error.message));
     await page.goto(process.env.HOMEPAD_FIXTURE_URL);
-    await page.click('[data-tab="catalogue"]');
-    await page.getByText('Personal NAS',{exact:true}).waitFor();
-    assert.equal(await page.locator('#modApps article:has(a)').count(),6);
-    await page.selectOption('#catalogueFilter','Unsupported');
-    await page.getByText('Jellyfin',{exact:true}).waitFor();
-    assert.equal(await page.locator('#modApps a').count(),0);
-    await page.selectOption('#catalogueFilter','supported');
-    await page.fill('#catalogueSearch','python');
-    await page.getByRole('link',{name:'Open MicroPython'}).click();
-    await page.fill('#scriptCode',process.env.HOMEPAD_FIXTURE_CODE);
-    await page.click('#scriptLogin button');
-    await page.waitForSelector('#scriptError:has-text("Check")');
-    await page.fill('#scriptCode',process.env.HOMEPAD_SCRIPT_CODE);
-    await page.click('#scriptLogin button');
-    await page.fill('#source', "print(status['model'], 6 * 7)");
-    await page.click('#runScript');
-    await page.waitForSelector('#scriptOutput:has-text("Test 42")',{timeout:12000});
-    await page.selectOption('#language','command');
-    await page.selectOption('#cadence','1');
-    await page.click('#runScript');
-    await page.waitForSelector('#scriptOutput:has-text("Dashboard up")');
-    for (const width of [390,768,1440]) {
-      await page.setViewportSize({width,height:900});
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), 'Scripts overflow at '+width);
+    if (!process.env.HP_DOWNLOAD_ONLY) {
+      await page.click('[data-tab="catalogue"]');
+      await page.getByText('Personal NAS',{exact:true}).waitFor();
+      assert.equal(await page.locator('#modApps article:has(a)').count(),6);
+      await page.selectOption('#catalogueFilter','Unsupported');
+      await page.getByText('Jellyfin',{exact:true}).waitFor();
+      assert.equal(await page.locator('#modApps a').count(),0);
+      await page.selectOption('#catalogueFilter','supported');
+      await page.fill('#catalogueSearch','python');
+      await page.getByRole('link',{name:'Open MicroPython'}).click();
+      await page.fill('#scriptCode',process.env.HOMEPAD_FIXTURE_CODE);
+      await page.click('#scriptLogin button');
+      await page.waitForSelector('#scriptError:has-text("Check")');
+      await page.fill('#scriptCode',process.env.HOMEPAD_SCRIPT_CODE);
+      await page.click('#scriptLogin button');
+      await page.fill('#source', "print(status['model'], 6 * 7)");
+      await page.click('#runScript');
+      await page.waitForSelector('#scriptOutput:has-text("Test 42")',{timeout:12000});
+      await page.selectOption('#language','command');
+      await page.selectOption('#cadence','1');
+      await page.click('#runScript');
+      await page.waitForSelector('#scriptOutput:has-text("Dashboard up")');
+      for (const width of [390,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), 'Scripts overflow at '+width);
+      }
+      await page.waitForSelector('#scriptHistory details:nth-child(2)',{timeout:70000});
+      await page.click('#stopScript');
+      await page.waitForSelector('#runScript');
+      await page.click('#scriptLock');
     }
-    await page.waitForSelector('#scriptHistory details:nth-child(2)',{timeout:70000});
-    await page.click('#stopScript');
-    await page.waitForSelector('#runScript');
-    await page.click('#scriptLock');
     await page.locator('[data-tab="files"]').click();
     await page.fill('#fileCode',process.env.HOMEPAD_FIXTURE_CODE);
     await page.click('#unlockFiles button');
@@ -46,12 +48,32 @@ const fs = require('node:fs');
     await page.click('[data-act="mkdir"]');
     await page.getByText('Browser',{exact:true}).click();
     await page.waitForSelector('#fCrumbs a:nth-of-type(2)');
-    const buffer = Buffer.alloc(1024*1024+9,77);
+    const buffer = Buffer.alloc(16*1024*1024+9,77);
     const name = 'Résumé & + #.txt';
+    // Hold the post-upload directory refresh while the progress text contains the name.
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route('**/api/files/list?*', async route => {
+      await gate;
+      await route.continue();
+    }, {times:1});
     await page.setInputFiles('#fPick',{name,mimeType:'text/plain',buffer});
-    const [download] = await Promise.all([page.waitForEvent('download'),page.getByText(name).click()]);
-    assert.equal(download.suggestedFilename(), name);
-    assert.deepEqual(fs.readFileSync(await download.path()),buffer);
+    const oldTarget = page.getByText(name);
+    try {
+      await oldTarget.waitFor();
+      assert.equal(await oldTarget.getAttribute('id'),'fStatus');
+      await oldTarget.click();
+      console.log('Old download selector clicked upload progress before ticket creation');
+    } finally { release(); }
+    const file = page.locator('[data-act="download"]').filter({hasText:name});
+    for (let i=0;i<3;i++) {
+      const start = Date.now();
+      const [download] = await Promise.all([page.waitForEvent('download'),file.click()]);
+      assert.equal(download.suggestedFilename(), name);
+      assert.deepEqual(fs.readFileSync(await download.path()),buffer);
+      console.log('Download matched',buffer.length,'bytes in',Date.now()-start,'ms');
+    }
+    if (process.env.HP_DOWNLOAD_ONLY) return;
     page.once('dialog', d => d.accept('renamed.txt'));
     await page.click('[data-act="rename"]');
     await page.getByText('renamed.txt').waitFor();

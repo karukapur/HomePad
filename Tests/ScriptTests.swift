@@ -33,16 +33,17 @@ extension ScriptTests {
     }
 
     @MainActor func testScriptAccess() async throws {
+        let password = UUID().uuidString
         let server = DashboardService()
         let spec = Listener(ip: "127.0.0.1", port: UInt16.random(in: 30000...48000))!
         let device = Device(model: "Test", system: "", thermal: "", battery: nil, charging: nil, storageFreeMb: nil)
-        try await server.start(spec, password: "admin") { device }
+        try await server.start(spec, password: password) { device }
         var key = ""
         @MainActor func call(_ expected: Int, _ source: String = "date", language: String = "command",
                              minutes: Int = 0, origin: String? = nil) async throws {
             var req = URLRequest(url: URL(string: spec.url + "/api/scripts")!)
             req.httpMethod = "POST"
-            req.setValue("Basic " + Data("admin:admin".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+            req.setValue("Basic " + Data("admin:\(password)".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
             req.setValue(origin ?? spec.url, forHTTPHeaderField: "Origin")
             req.setValue(key, forHTTPHeaderField: "X-HomePad-Script-Key")
             req.httpBody = try JSONEncoder().encode(Scripts.Job(language: language, source: source, minutes: minutes))

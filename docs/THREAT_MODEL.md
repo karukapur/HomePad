@@ -2,7 +2,7 @@
 
 |Threat|Boundary and residual risk|
 |---|---|
-|LAN observers, spoofing, stolen Basic credentials|Use HTTPS, IP SAN trust, exact peer, Host, Origin and separate grants. HTTP and public sites remain development risks. Basic can be replayed until rotated. IP assignment can change.|
+|LAN observers, spoofing, stolen Basic credentials|Use HTTPS, IP SAN trust, exact peer, Host, Origin and separate grants. Only the approved IP may read static sites without login. Basic can be replayed until rotated. IP assignment can change.|
 |Malicious clients and denial of service|12 TLS connections, bounded forwarding chunks, authentication throttling, one private request per feature, capped database and transfer sizes. Slow clients can occupy slots. No protection from network saturation.|
 |Compromised worker or coordinator|Manually pin the worker certificate. No redirects, general proxy or admin credential sharing. Only approved predictions and device readings. A malicious worker can return incorrect results or retain inputs. Revoke both ends. No persistent trust or hardware attestation.|
 |Malicious guest or package|No executable package install, Linux or RPC route. The interpreter experiment shares host process resources and cannot prove isolation. Never expose credentials or arbitrary host mounts to a guest.|

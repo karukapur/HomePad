@@ -3,6 +3,7 @@ import XCTest
 
 final class WebsiteTests: XCTestCase {
     @MainActor func testIndependentSites() async throws {
+        let password = UUID().uuidString
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: base) }
@@ -22,7 +23,7 @@ final class WebsiteTests: XCTestCase {
         var dashboard = DashboardService(siteDirectory: data)
         let client = URLSession(configuration: .ephemeral)
         @MainActor func launch() async throws {
-            try await dashboard.start(endpoint, password: "admin") {
+            try await dashboard.start(endpoint, password: password) {
                 Device(model: "iPad", system: "Test", thermal: "Test", battery: nil, charging: nil, storageFreeMb: nil)
             }
             dashboard.enableFiles(store: store, readOnly: false)
@@ -31,7 +32,7 @@ final class WebsiteTests: XCTestCase {
                                               origin: String? = nil) async throws -> String {
             var r = URLRequest(url: URL(string: endpoint.url + "/api/deploys" + action)!)
             r.httpMethod = action.isEmpty ? "GET" : "POST"
-            r.setValue("Basic YWRtaW46YWRtaW4=", forHTTPHeaderField: "Authorization")
+            r.setValue("Basic " + Data("admin:\(password)".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
             r.setValue(origin ?? endpoint.url, forHTTPHeaderField: "Origin")
             if key { r.setValue(dashboard.fileCode, forHTTPHeaderField: "X-HomePad-Key") }
             r.setValue("remove", forHTTPHeaderField: "X-HomePad-Confirm")

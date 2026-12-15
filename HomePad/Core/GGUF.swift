@@ -56,7 +56,7 @@ actor GGUF {
         let output = try FileHandle(forWritingTo: staging)
         defer { try? output.close() }
         let free = try staging.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
-        let limit = min(768 * 1048576, Int(ProcessInfo.processInfo.physicalMemory / 8), free - 256 * 1048576)
+        let limit = min((ProcessReading.read().headroom ?? Int.max) / 2, 768 * 1048576, Int(ProcessInfo.processInfo.physicalMemory / 8), free - 256 * 1048576)
         var size = 0, hash = SHA256()
         while let part = try handle.read(upToCount: 1048576), !part.isEmpty {
             try Task.checkCancellation()

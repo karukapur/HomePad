@@ -10,6 +10,6 @@ Include the affected revision, platform, feature, expected boundary, observed im
 
 ## Safe operation
 
-Use a unique trusted HTTPS identity and exact peer. Never click through trust errors. Rotate Basic credentials after exposure. Closing a tab does not revoke a password. Stop services locally, then close private windows. HTTP exposes credentials and data. The persistent admin shortcut is unsafe. Website ports are public on the LAN. Use disposable content and stop sites independently. Do not run untrusted models or scripts.
+Use a unique trusted HTTPS identity and exact peer. Never click through trust errors. Stop services and rotate Basic credentials after exposure. Close private windows. Site ports use HTTPS and the approved IP without a separate login. Publish only public content. Do not run untrusted models or scripts.
 
 [Security audit](docs/SECURITY_REVIEW.md) · [Threat model](docs/THREAT_MODEL.md) · [Security architecture](docs/SECURITY_ARCHITECTURE.md)

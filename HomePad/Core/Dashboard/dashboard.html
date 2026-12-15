@@ -1438,7 +1438,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <span class="hint">Or choose Deploy folder in <a href="#files">Files</a>.</span>
       </div>
       <label class="check"><input type="checkbox" id="siteSPA">Serve index.html for missing extensionless paths</label>
-      <div class="hint">Use a built folder with index.html at the top. Deployment creates a separate copy. A running site is visible without login to anyone who can reach its port on your LAN.</div>
+      <div class="hint">Use a built folder with index.html at the top. Deployment creates a separate copy. A running site is visible without login to the approved client until stopped. Publish only public content.</div>
       <div><button class="btn primary" id="publishSite">Deploy copy</button></div>
     </form>
     <div id="siteMessage" role="status"></div>
@@ -1452,7 +1452,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <p>On your iPad, open Personal NAS and choose a folder to share. Enter the 12-character code shown there.</p>
         <div class="row"><input type="password" id="fileCode" required maxlength="12" aria-label="File code" placeholder="File code" autocomplete="off" style="max-width:18em">
         <button class="btn primary">Connect</button></div>
-        <p class="hint">Sharing lasts 30 minutes. HTTP is unencrypted. Use test files on isolated Wi-Fi only.</p>
+        <p class="hint">Sharing lasts 30 minutes. Share only trusted files.</p>
       </form>
       <p role="status" id="fStatus"></p>
       <div id="browser" hidden>
@@ -1488,7 +1488,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     <p>In HomePad, go to Scripts and tap Allow scripts for 30 minutes.</p>
     <div class="row"><input id="scriptCode" type="password" aria-label="Script code" placeholder="Script code" required maxlength="12" autocomplete="off">
       <button class="btn primary">Connect</button></div>
-    <p class="hint">Use trusted scripts on isolated Wi-Fi. HTTP sends the code and output unencrypted.</p>
+    <p class="hint">Run only trusted scripts.</p>
   </form>
   <div id="scriptWorkspace" hidden>
     <div class="row scriptBar"><span class="sub" id="scriptSession"></span><button class="btn ghost" id="scriptLock">Disconnect</button></div>
@@ -1515,7 +1515,7 @@ print('Thermal state', status['thermal'])</textarea>
   <p role="alert" id="scriptError"></p>
 </section>
 <section data-view="logs" hidden><h1>Server logs</h1><pre class="card pad" style="white-space:pre-wrap" id="events"></pre></section>
-<p class="hint">Development HTTP · Keep HomePad open on your iPad. Close your private browser window to sign out.</p>
+<p class="hint">Keep HomePad open on your iPad. Close your private browser window to sign out.</p>
 <p class="hint">Based on Homedroid by sudiptacmd and contributors · GPL-3.0</p>
 </main></div><script>
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1579,7 +1579,7 @@ function catalogueEntries(state) {
   return [
     ['Personal NAS','Native','Browse, upload and download files. Choose the shared folder on iPad.', 'files',files,'folder'],
     ['Media playback','Native','Play audio and video from the shared folder using your browser controls.', 'files',files,'play'],
-    ['Static websites','Native','Deploy a copy from writable HomePad Files on a LAN listener.', state.tunnel?null:'deploys',
+    ['Static websites','Native','Deploy a copy from writable HomePad Files for the approved client.', state.tunnel?null:'deploys',
       state.sites+' running · '+(files==='Read and write'?'Deployment enabled':'Share HomePad Files to deploy'),'deploy'],
     ['MicroPython','Embedded runtime','Run Python with a fresh snapshot of iPad readings.', 'scripts',state.scripts,'terminal'],
     ['Device commands','Native','Check storage, system information and server uptime.', 'scripts',state.scripts,'terminal'],
@@ -2034,7 +2034,7 @@ function showSites() {
   $('#siteForm').hidden = !canDeploy();
   $('#depList').innerHTML = sites.map(site => {
     const running = site.state === 'running';
-    const url = 'http://'+location.hostname+':'+site.port+'/';
+    const url = location.protocol+'//'+location.hostname+':'+site.port+'/';
     const button = (action,label) => `<button class="btn sm" data-site="${esc(site.id)}" data-operation="${action}">${label}</button>`;
     return `<article class="card pad stack">
       <div class="row">${icon('globe')}<strong class="grow">${esc(site.id)}</strong><span>${esc(site.state)}</span></div>
@@ -2101,7 +2101,7 @@ $('#depList').onclick = e => {
     $('#sitePath').focus();
     return;
   }
-  if (operation === 'start' && !confirm('Serve '+id+' without a password on LAN port '+site.port+'? It stays online after file sharing ends.')) return;
+  if (operation === 'start' && !confirm('Serve '+id+' without a password to the approved client on port '+site.port+'? It stays online after file sharing ends.')) return;
   if (operation === 'remove' && !confirm('Remove the deployed copy of '+id+'? The source folder will stay unchanged.')) return;
   siteTask(()=>deployAction(operation,{id}));
 };

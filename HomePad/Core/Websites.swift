@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import FlyingFox
 import FlyingSocks
 
@@ -68,7 +69,9 @@ extension Listener {
 }
 
 @MainActor final class Websites {
+    var identity: SecIdentity?
     private final class Running {
+        var gateway: SecureGateway?
         let http: HTTPServer
         var worker: Task<Void, Never>?
         var ready = false
@@ -125,6 +128,7 @@ extension Listener {
     private func stop(_ id: String) async {
         guard let run = listeners.removeValue(forKey: id) else { return }
         reportRunning()
+        run.gateway?.stop()
         run.worker?.cancel()
         await run.http.stop()
         await run.worker?.value
@@ -136,16 +140,30 @@ extension Listener {
         for id in Array(listeners.keys) { await stop(id) }
     }
 
-    private func start(_ site: Website, ip: String) async throws {
+    private func start(_ site: Website, dashboard: Listener) async throws {
         let id = site.id
-        guard listeners[id] == nil, let endpoint = Listener(ip: ip, port: site.port) else { throw FileIssue.conflict }
+        guard listeners[id] == nil, let endpoint = Listener(ip: dashboard.ip, port: site.port, allowedClient: dashboard.allowedClient, secure: dashboard.secure) else { throw FileIssue.conflict }
         let folder = root(site.version)
         guard FileManager.default.fileExists(atPath: folder.appendingPathComponent("index.html").path) else { throw FileIssue.missing }
-        let http = HTTPServer(config: .init(address: try sockaddr_in.inet(ip4: ip, port: site.port),
+        let relay: SecureGateway?
+        let http: HTTPServer
+        if endpoint.secure {
+            guard let identity else { throw FileIssue.unavailable }
+            let gateway = try SecureGateway(spec: endpoint, identity: identity, site: true)
+            relay = gateway
+            http = HTTPServer(config: .init(address: sockaddr_un.unix(path: gateway.path),
                                             timeout: 10, sharedRequestReplaySize: 0, logger: .disabled))
+        } else {
+            relay = nil
+            http = HTTPServer(config: .init(address: try sockaddr_in.inet(ip4: endpoint.ip, port: site.port),
+                                            timeout: 10, sharedRequestReplaySize: 0, logger: .disabled))
+        }
         let run = Running(http)
+        run.gateway = relay
         listeners[id] = run
         await http.appendRoute("*") { [weak self] request in
+            var request = request
+            if endpoint.secure, let peer = endpoint.allowedClient { request.remoteAddress = .ip4(peer, port: 0) }
             let response = try await Website.response(request, at: folder, endpoint: endpoint, spa: site.spa)
             let method = request.method == .HEAD ? "HEAD" : request.method == .GET ? "GET" : "Other"
             await self?.log(id, "\(method) · \(response.statusCode.code)")
@@ -156,6 +174,7 @@ extension Listener {
             // Both bind failure and unexpected termination clear observed state.
             try? await http.run()
             if let run, self?.listeners[id] === run {
+                run.gateway?.stop()
                 self?.listeners[id] = nil
                 self?.reportRunning()
                 self?.log(id, "Listener ended. Check port and Wi-Fi.")
@@ -163,6 +182,12 @@ extension Listener {
         }
         do {
             try await http.waitUntilListening(timeout: 3)
+            guard listeners[id] === run else { throw CancellationError() }
+            try await relay?.start { [weak self, weak run] in
+                Task { @MainActor in
+                    if let run, self?.listeners[id] === run { await self?.stop(id) }
+                }
+            }
             guard listeners[id] === run else { throw CancellationError() }
             run.ready = true
             reportRunning()
@@ -179,6 +204,7 @@ extension Listener {
             response.headers[.cacheControl] = "no-store"
             return response
         }
+        guard !Listener.isSharedAddress(dashboard.ip) else { return reply(.forbidden) }
         let current = epoch
         guard request.headers[.transferEncoding] == nil, (request.headers[.contentLength] ?? "0") == "0" else {
             return reply(.badRequest)
@@ -220,7 +246,7 @@ extension Listener {
                 if let existing { try? FileManager.default.removeItem(at: root(existing.version)) }
             case "/api/deploys/start":
                 guard let existing, existing.port != dashboard.port else { return reply(.conflict) }
-                try await start(existing, ip: dashboard.ip)
+                try await start(existing, dashboard: dashboard)
             case "/api/deploys/stop":
                 guard existing != nil else { return reply(.notFound) }
                 await stop(id)

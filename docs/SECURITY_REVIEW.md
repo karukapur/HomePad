@@ -1,6 +1,19 @@
 # Developer preview security review · December 15, 2026
 
-**Binary release blocked.** This is a source and regression review, without independent penetration testing. The following high-impact configurations remain reachable. No service code was changed for this review.
+**Binary release blocked pending independent review and device checks.** The initial review below covers the old alpha. The following findings supersede it for the hardened source.
+
+|Before|After and regression evidence|
+|---|---|
+|High · LAN HTTP exposed Basic, scripts and file grants. The persisted shortcut and launch flag accepted admin.|Remote listeners require TLS 1.2+, identity and literal peer. Only explicit 127.0.0.1 test fixtures can use HTTP. Removed both shortcuts and discard the obsolete preference on appearance. Reveal creates a device-only 18-byte random Keychain secret. ServerTests rejects remote cleartext, weak credentials and stale login after rotation. Verify upgrade from a saved weak preference on hardware.|
+|High · website ports bypassed client policy|Start requires the writable grant, matching origin and explicit action. Separate HTTPS ports now enforce the same client. No login for public static content at that IP. No tailnet deployment API. SecureTests publishes a disposable site over HTTPS, reads it with CA verification and stops it. WebsiteTests covers restart, hidden files and access denial.|
+|High · unbounded incomplete head and independent sockets|SecureGateway checks every remote request before dispatch, including reused connections. 16 KiB head, 100 fields, fixed lengths, 720000 byte general ceiling, 4 GiB upload ceiling. Routes further restrict prediction to 16384 and scripts to 32768. FileShare admits one uploader and reserves 256 MiB. TLS caps 12 dashboard, four per site, 24 overall, site admission stops at total 12. Idle check every five seconds after 60 s, absolute 30 min, orderly TLS close. SecureTests.testIngress covers fragmented input, reuse, invalid lengths, quota decisions and overflows. FileTests transfers 16 MiB+3, tests overwrite and revocation. SSHTests covers approved and rejected keys. Actual slow-client saturation and SSH pressure remain pending.|
+|Certificate selection relied on client rejection|Security framework evaluates the imported leaf against the listening IP before binding, with network fetch off. The local leaf anchor checks suitability only. Client CA trust or separately verified worker pin remains mandatory. SecureTests rejects wrong IP, untrusted client connection and wrong worker pin, then exercises trusted requests. Test expired and replaced credentials on device.|
+|Persistent Basic, expiring service access|No server-side browser session. Every request requires credentials, including after reconnection. A missing header challenges without consuming an attempt but cannot bypass a lockout. LoginBudget tests 10 failures per peer and 60 global in a rolling minute. Stop closes transports and revokes grants. Rotate while stopped to invalidate cached passwords. Basic itself has no automatic expiry. Private grants expire after 30 minutes, single-use download tickets after 30 seconds. SecureTests verifies timed expiry, pressure and revocation.|
+|Model size alone cannot bound allocation|One loader and one local prediction or decode. Reject work below 128 MiB reported iOS headroom or at serious heat. GGUF file limit also respects half reported headroom. testIngress exercises low memory, SecureTests exercises grants and cancellation, GGUFTests uses synthetic inputs. Admission checks cannot impose a hard framework heap limit. No untrusted scripts or models. Keep optional engines out of release.|
+
+Host run with HP_GGUF, Chrome and test-https.sh passed 21 XCTest cases. Two Node dashboard and four Python client tests passed. Unsigned generic iOS build succeeded. No simulator or new physical proof. No critical finding was identified by the original review. Do not infer independent clearance, denial-of-service resistance or end-to-end revocation under interruption from these regressions.
+
+## Historical findings before hardening
 
 |Boundary|Evidence|Disposition|
 |---|---|---|
