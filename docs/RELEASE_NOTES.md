@@ -1,9 +1,7 @@
-# HomePad 0.1.0-alpha.1 · draft developer preview
+# HomePad 0.1.0-alpha.1 · source developer preview
 
-Turn a compatible iPad into a foreground server on a trusted network. Start with [Xcode installation](INSTALL.md). Free signing expires after seven days. Keep the app open. Never forward a port to the internet.
+Build with Xcode for a compatible iPad running iPadOS 16 or later. This is an experimental foreground server with an HTTPS dashboard, file sharing, static sites, device utilities and restricted SSH/SFTP. Use a trusted private network and disposable data. Public static content is visible without a login to the approved IP. Never forward ports to the internet.
 
-Try the native overview, browser health view and scoped file tools with disposable data. Restricted SSH/SFTP, encrypted SQLite records, camera, manual workers and Core ML are experimental. The base build excludes optional LinuxRunner, llama.cpp and MLX engines. No pretrained weights included.
+The source preview excludes MicroPython, optional engine binaries and trained weights. No signed or unsigned IPA is offered. No claim of continuous operation, Safari compatibility, independent security clearance or verified AltStore support. See README.md and docs/INSTALL.md before testing.
 
-The deployment target is iPadOS 16. Device evidence is limited to a third-generation 11-inch iPad Pro. No verified AltStore, Windows install, second-account upgrade, always-on operation or App Store distribution. Remote web access requires HTTPS and one approved peer. Static sites serve that peer without login. Use only disposable public content. See the [release checklist](RELEASE.md) before using or distributing any build.
-
-Credit goes to Homedroid and the [upstream contributors](../THIRD_PARTY.md). GPLv3. This draft announces no public download.
+HomePad is a working name. No affiliation with Apple or similarly named services. Adapted from Homedroid under GPLv3. See LICENSE and THIRD_PARTY.md for attribution and notices.

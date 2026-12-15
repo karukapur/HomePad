@@ -30,3 +30,7 @@ Host run with HP_GGUF, Chrome and test-https.sh passed 21 XCTest cases. Two Node
 OSV returned no matching advisory for the 16 public source revisions and MicroPython npm query on December 15. Commit coverage is incomplete. Review Swift package advisories by version, vendored subcomponents, workflow actions, SDK and runtime separately before tagging. Do not interpret a negative scan as proof of safety. See [security architecture](SECURITY_ARCHITECTURE.md) and [threat model](THREAT_MODEL.md).
 
 No critical or high finding may be waived for a public binary. Reproduce each fix, record the revision and evidence, check removal of weak settings during upgrade and have another reviewer verify denial and recovery. See [private reporting](../SECURITY.md).
+
+### Filtered source follow-up
+
+QA source 8747670 excludes the WebKit interpreter, its npm payload and the legacy icon artwork. ScriptTests verifies rejection of interpreter jobs. The release copy passed 19 macOS XCTest cases including the new WebKit fixture, two Node and eight Python tests. The private variant adds test-only process counters to authenticated status and isolated Keychain labels. See INDEPENDENT_REVIEW.md for open independent checks. No independent review has been performed.

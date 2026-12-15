@@ -55,3 +55,7 @@ Local Chrome used a generated blank 640 × 480 JPEG at 320, 347, 390, 768 and 10
 ### December 15 base review
 
 Physical Debug review of 0279de9 on iPad13,4, iPadOS 27.2.1. Two HTTP loopback trials, storage and Security views, process metrics, sealed fixture writes, scalar prediction and listener restart. See [measurements](BENCHMARKS.md) and [captures](DEMO.md). The normal combined signed app was reinstalled. The second immediate launch was denied, then succeeded on retry. No user-side IPA install, touch test or new camera session.
+
+### Isolated QA · December 15
+
+Unsigned 8747670 iPadOS 16 arm64 base and HomePad Test pair built on Xcode 27.2. Release source omits the interpreter. The 19-case macOS run includes the WebKit dashboard navigation test and Chrome browser fixture with three 16,777,225-byte matches. No actual Safari or new signed device evidence. Earlier device and interpreter results are historical only.

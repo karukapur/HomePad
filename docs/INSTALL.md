@@ -11,7 +11,7 @@
 
 ## Unsigned IPA lab only
 
-Use the [step-by-step test guide](TESTER.md) on a spare device only. Preserve existing installations. Record refresh and expiry separately.
+Use the [step-by-step test guide](TESTER.md) for isolated HomePad Test builds. Never install a base IPA over an existing installation. Record refresh and expiry separately.
 
 Run `bash scripts/package-ipa.sh` from a clean Git checkout. In `.build/distribution`, run `shasum -a 256 -c SHA256SUMS` and compare revision.txt to the intended commit. A matching checksum verifies bytes against the manifest. Verify its origin separately. The unsigned archive cannot launch directly.
 

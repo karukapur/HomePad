@@ -15,7 +15,6 @@ revisions.update(linuxrunner="f97a5264a55344002222c26d5fa8732aac3c6f6c",
 if not all(re.fullmatch("[0-9a-f]{40}", commit) for commit in revisions.values()):
     sys.exit("Invalid public revision")
 queries = [{"commit": commit} for commit in revisions.values()]
-queries.append({"package": {"name": "@micropython/micropython-webassembly-pyscript", "ecosystem": "npm"}, "version": "1.27.0"})
 response = subprocess.run(["curl", "--fail", "--silent", "--show-error", "--max-time", "30",
                            "-H", "Content-Type: application/json", "--data-binary", "@-", "https://api.osv.dev/v1/querybatch"],
                           input=json.dumps({"queries": queries}).encode(), stdout=subprocess.PIPE, check=True)
@@ -23,7 +22,7 @@ results = json.loads(response.stdout)["results"]
 if len(results) != len(queries):
     sys.exit("Incomplete response from OSV")
 found = False
-for name, result in zip([*revisions, "micropython"], results):
+for name, result in zip(revisions, results):
     ids = [item["id"] for item in result.get("vulns", [])]
     print(name, ", ".join(ids) or "no matching advisory")
     found |= bool(ids)

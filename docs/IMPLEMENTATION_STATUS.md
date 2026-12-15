@@ -113,3 +113,7 @@ Remote web listeners require TLS and exact peer. Removed weak login and added in
 ### Isolated source subset · December 15
 
 Removed untraceable npm payloads and prior dashboard symbols and captures throughout the publication copy only. Replaced all 74 symbols, retained command jobs and scheduling, rejected Python. The original app and repository remain untouched. Test packaging applies a separate ID, test Keychain labels and process measurements only in disposable export. See LICENSING. Next verify two unsigned test archives, clean source replay, read-only soak client and independent review.
+
+### Filtered preview verification · December 15
+
+8747670 packaged HomePad Test 101 and 102 plus an unsigned private base check. Both test inputs verified separate application identity and Keychain strings. Local-only Swift package replay with disabled repository cache passed. Resource files and plist values matched, executable hashes differed. 19 host XCTest with Chrome and offline WebKit, two Node and eight Python tests passed. SafariDriver rejected automation. No new installation or physical result. See RELEASE for the source-only decision, TESTER for manual verification, RELIABILITY for the observer, and INDEPENDENT_REVIEW for external review. Keep optional work deferred.
