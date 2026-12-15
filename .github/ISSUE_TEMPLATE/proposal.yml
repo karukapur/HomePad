@@ -1,0 +1,13 @@
+name: Enhancement
+description: Suggest an improvement or hardware validation
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What task is difficult on which hardware?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Suggested change, reuse options, consent boundaries and acceptance test

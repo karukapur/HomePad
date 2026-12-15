@@ -1,0 +1,33 @@
+diff --git a/HomePad/Core/Server.swift b/HomePad/Core/Server.swift
+index ad183bf..e0684a1 100644
+--- a/HomePad/Core/Server.swift
++++ b/HomePad/Core/Server.swift
+@@ -845,6 +845,11 @@ public struct Listener: Equatable {
+                 ]
+                 data = ["status": status, "services": services, "logs": logs, "catalogue": capabilities] as [String: Any]
+             }
++        case "/api/clock":
++            guard active.secure || active.ip == "127.0.0.1" else {
++                return HTTPResponse(statusCode: .forbidden)
++            }
++            data = ["utc": ISO8601DateFormatter().string(from: Date())]
+         case "/api/services": data = services
+         case "/api/logs": data = logs
+         default: return HTTPResponse(statusCode: .notFound)
+diff --git a/Tests/ServerTests.swift b/Tests/ServerTests.swift
+index 3124dae..1cf4998 100644
+--- a/Tests/ServerTests.swift
++++ b/Tests/ServerTests.swift
+@@ -40,6 +40,12 @@ final class ServerTests: XCTestCase {
+             let result = try await request("/api/status", key)
+             XCTAssertEqual(result.0, 401)
+         }
++        let anonymous = try await request("/api/clock", nil)
++        XCTAssertEqual(anonymous.0, 401)
++        let clock = try await request("/api/clock")
++        XCTAssertEqual(clock.0, 200)
++        let value = try JSONDecoder().decode([String: String].self, from: clock.1)
++        XCTAssertNotNil(ISO8601DateFormatter().date(from: value["utc"] ?? ""))
+         let home = try await request("/")
+         XCTAssertTrue(String(decoding: home.1, as: UTF8.self).contains("renderOverview"))
+         for path in ["/api/files", "/%2E%2E/secret", "/api/status?foo=1"] {

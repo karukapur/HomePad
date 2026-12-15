@@ -40,3 +40,36 @@ Host sample 124.33 s, 28 cycles, 560 predictions, peak reported thermal nominal.
 ### Extended host recovery run, December 14
 
 The earlier pre-redesign host process completed 601.87 seconds, 135 listener cycles and 2,700 authenticated predictions with zero XCTest failures. Peak sampled thermal state was nominal. RSS after warmup, maximum and end were 40,992,768, 41,500,672 and 39,632,896 bytes. These are macOS process measurements. They do not measure iPad UI memory or exclude slow leaks. The separate updated UI checkout at 9adb48b with the per-worker change passed the 10,000-observation telemetry test at 2.62 µs per sample.
+
+## Physical base review · December 15, 2026
+
+App source 0279de9, temporary Debug instrumentation in scripts/prepare-review.py, Xcode 27.2. iPad13,4, [11-inch iPad Pro 3rd generation, Apple M1](https://support.apple.com/en-us/111897), 8 GB class, ProcessInfo reported 7,904,395,264 bytes, iPadOS 27.2.1 (24B156). Foreground, no optional engines. Two separate launches in order. Second run additionally visited storage and prediction. Timings use systemUptime. No smoothing or background load controls.
+
+|Workload|Run 1|Run 2|
+|---|---:|---:|
+|Start through first authenticated response, ms|147.80|120.28|
+|Physical footprint after five idle seconds, bytes|35,504,968|37,012,320|
+|100 HTTP status requests, serial, seconds|0.14856|0.13215|
+|Serial requests/s|673|757|
+|100 HTTP requests, 25 batches of four, seconds|0.03252|0.03258|
+|Batched requests/s|3,075|3,069|
+|10,000 raw process reads, ms|12.35|12.30|
+|100 sealed SQLite puts, ms|218.28|224.84|
+|Core ML load, ms|14.00|6.34|
+|100 JSON scalar predictions, ms|3.43|3.10|
+|Stop through authenticated restart, ms|92.77|118.71|
+|Elapsed incl. screenshot waits, seconds|13.75|17.98|
+
+Each request required 200 and nonempty data. URLSession and server both ran on the same iPad over HTTP loopback. Rates include client work and exclude real network and TLS costs. The database recreated its actor for each same-key update in temporary storage. CPU preference, final x=7 returned y=15.025057635582066 both times. Nominal thermal state at start and finish only. Reads exclude charts, observation history and rendering. Neither run measures sustained load. Older SmolLM2 trials above lack an exact app revision and OS record. Do not infer them from these runs.
+
+### Repeat
+
+1. From the Git root run `python3 scripts/prepare-review.py`. It exports HEAD to an ignored directory and injects the test only there. Use Xcode to open the printed directory's project. Sign an isolated Debug build under your own test ID on a disposable iPad. The harness runs automatically, never distribute it.
+2. Keep foreground for 30 seconds with port 18767 free. Use Xcode Devices and Simulators to download only the test app container locally. Read tmp/hp-preview-check/results.txt and verify it ends with the final thermal reading and has no FAILED marker. Do not publish the container. Inspect images for personal data. Restore the normal build.
+3. Record Git revision, toolchain, device model, OS build, physicalMemory, power source, ambient conditions and thermal state. Repeat cold and warm separately. Compare time on identical configs. Use Instruments Allocations and Time Profiler for wall-clock overhead at 2, 5 and 30 second sampling. Compare with monitoring disabled in a disposable harness.
+
+### Pending physical measurements
+
+- For SFTP use the [verified client flow](../README.md#test-each-service), an isolated writable grant and verified host key. Generate a fresh 1 MiB file with `dd if=/dev/urandom of=input bs=1048576 count=1`. Time separate OpenSSH sftp batches with `/usr/bin/time -p` for put and get. Use distinct remote names. Verify with `cmp input output`, remove test files and revoke. Report five trials in MiB/s including handshake, RTT, client, network and failures. Existing physical transfers measured correctness only.
+- For an hour-long foreground run sample thermal state, process footprint, request errors and recovery timestamps every 30 seconds. Stop on critical heat. Separately interrupt Wi-Fi and verify stale grants fail after recovery. The host soak above is the only extended evidence.
+- No equivalent native and guest workload yet. Never equate the fixed Linux syscall diagnostic with native prediction. No wattage data. Use a calibrated external meter with battery state and screen brightness controlled for electrical measurements.

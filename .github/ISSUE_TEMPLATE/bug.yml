@@ -1,0 +1,16 @@
+name: Reproducible bug
+description: Report a functional issue with synthetic data. Use private reporting for security.
+body:
+  - type: input
+    id: build
+    attributes:
+      label: Revision, optional engines, iPad model and OS
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected and observed behavior
+      description: Include listener type and foreground state. Remove addresses, tokens, personal files, device identifiers and logs.
+    validations:
+      required: true

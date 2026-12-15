@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Generic iOS means an unsigned arm64 build. See the physical follow-up below for signed testing. No simulator, accelerator measurement or two-iPad run.
+The app targets iPadOS 16. Host checks used Apple M2 macOS and Swift 6.4.2. Generic iOS means an unsigned arm64 build. See the physical follow-up below for signed testing. No simulator or two-iPad run. See BENCHMARKS for separate llama.cpp GPU evidence.
 
 |Capability|Host evidence|Device evidence and remaining checks|
 |---|---|---|
@@ -51,3 +51,7 @@ The normal signed app reopened the saved Keychain identity after the setup build
 On a OnePlus over cellular with Wi-Fi off, the temporary restricted HTTPS test session returned 200 for the camera requests. Chrome reported a decoded 640-pixel-wide image. The previous layout placed it 913 CSS pixels from the top in a 347 × 659 viewport and the cards touched. No camera image or grant was copied. A live layout preview in that tab placed the camera card first and measured 16-pixel gaps with no horizontal overflow. The viewer was in Ready state during that measurement. The permanent signed build replaced the temporary session after user approval.
 
 Local Chrome used a generated blank 640 × 480 JPEG at 320, 347, 390, 768 and 1024 CSS pixels wide. The preview fit a 659-pixel-tall viewport, cards retained their gaps and no horizontal overflow was detected. A new physical camera session on the permanent build remains untested.
+
+### December 15 base review
+
+Physical Debug review of 0279de9 on iPad13,4, iPadOS 27.2.1. Two HTTP loopback trials, storage and Security views, process metrics, sealed fixture writes, scalar prediction and listener restart. See [measurements](BENCHMARKS.md) and [captures](DEMO.md). The normal combined signed app was reinstalled. The second immediate launch was denied, then succeeded on retry. No user-side IPA install, touch test or new camera session.

@@ -1,10 +1,40 @@
-# HomePad
+# HomePad — Your old iPad. Your new home server.
 
-Use an iPad as a foreground server for a private health dashboard, optional file sharing, static websites and foreground scripts. The iPad hosts the web UI and API itself. After installation the Mac can disconnect. Based on [Homedroid](https://github.com/sudiptacmd/homedroid), GPL-3.0. See [notices](THIRD_PARTY.md).
+HomePad is an open-source personal server platform for compatible Apple devices, without jailbreaking. The current app runs on iPad. Keep it open and use a browser on another device to check its health, move a file or run a small local prediction. The Mac can disconnect after installation.
 
-**Development only. HTTP exposes your password to network observers.** Use isolated trusted Wi-Fi. Never forward the port or expose it to the internet. WebDAV, shell access, application installation and background service are unavailable.
+**Developer preview · iPadOS 16+ · foreground only.** Build with Xcode on a Mac. Free Personal Team provisioning expires after **seven days**. Plan to reinstall in place. No public IPA or verified AltStore install yet. Never expose the server to the public internet.
 
-For restricted SSH/SFTP, encrypted SQLite records, Core ML, camera viewing and manual worker connections, use [Private services](#private-services). Check [current evidence](docs/COMPATIBILITY_MATRIX.md) before deployment.
+[Get started](#first-connection) · [Installation and troubleshooting](docs/INSTALL.md) · [16-second screen tour](docs/media/tour.gif) · [Device evidence](docs/COMPATIBILITY_MATRIX.md) · [Release gates](docs/RELEASE.md)
+
+![HomePad on a physical iPad showing its loopback server, the circular stop control and sampled metrics](docs/media/overview.png)
+
+## First connection
+
+1. Download the source, open `HomePad.xcodeproj` and let Xcode resolve packages. [Select your team, set a unique bundle ID and run on the iPad](#install-on-your-ipad).
+2. In **Remote Access**, [configure HTTPS](#set-up-https) with a trusted identity and the approved client's exact IPv4. Leave the weak password shortcut off. For a short smoke test without a certificate, use only isolated development Wi-Fi and disposable HTTP credentials. HTTP exposes passwords, grants and data.
+3. On **Overview**, hold Start server for five seconds. Keep HomePad visible. In **Security**, reveal the password briefly. Open the displayed address on that client and sign in as `admin`. Stop at any certificate warning.
+4. Watch uptime change. Stop the server on the iPad and confirm the browser disconnects. Close the private browser window. To try a transfer, restart and [share a disposable folder](#personal-nas).
+
+|What you can try|Evidence and limits|
+|---|---|
+|Supported in this preview|Native dashboard, bounded monitoring history, browser health and local controls. [iPad screens](docs/DEMO.md) and [host tests](docs/IMPLEMENTATION_STATUS.md).|
+|Development features|File sharing, media, static websites and foreground scripts. Chrome fixture tests cover the browser flow. **Published websites are public on the reachable LAN**, independent of dashboard login.|
+|Experimental, physically exercised|Exact-peer HTTPS, restricted SSH/SFTP, encrypted SQLite records, rear camera, Core ML, cellular tailnet access and Mac-to-iPad scalar jobs. Some checks used isolated harnesses.|
+|Optional builds|llama.cpp text generation, iPadOS 17+ MLX dense inference and a single-use LinuxRunner diagnostic. [Physical measurements](docs/BENCHMARKS.md). No pretrained weights included.|
+|Planned or untested|Broader hardware coverage, VPN recovery and multiple physical workers. [Roadmap](ROADMAP.md).|
+|Unsupported|Always-on background hosting, general shell, guest packages, WebDAV, iPhone and App Store distribution.|
+
+Tested on an 11-inch iPad Pro (3rd generation, M1). The minimum deployment target is a build constraint. Older iPads and iPadOS 16 hardware still need testing.
+
+![Storage volume chart on the review iPad](docs/media/storage.png)
+
+### How it works
+
+SwiftUI controls a [service manager](docs/ARCHITECTURE.md) on the iPad. FlyingFox serves the bundled dashboard and JSON API. Network.framework terminates TLS. Local grants limit sensitive features, Keychain stores device secrets and SQLite snapshots use AES-GCM. Shared files have different protections. [Read the security boundaries](SECURITY.md) before sharing anything.
+
+[Contribute](CONTRIBUTING.md) · [Starter issues](docs/ISSUES.md) · [Changelog](CHANGELOG.md) · [Demo and FAQ](docs/DEMO.md)
+
+HomePad includes adapted dashboard assets, catalogue entries and tests from [Homedroid](https://github.com/sudiptacmd/homedroid). The optional interpreter builds from [LinuxRunner](https://github.com/mxhm11cr/LinuxRunner). Distributed under [GNU GPL version 3](LICENSE). See [third-party credits and licenses](THIRD_PARTY.md).
 
 ## Native administration
 
@@ -32,9 +62,9 @@ Node 20+ is only needed for the dashboard checks. The generic build is unsigned 
 ## Install on your iPad
 
 1. Connect and unlock the iPad, trust the Mac and pair in Xcode. Under Settings → Privacy & Security on the iPad, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device), restart and confirm.
-2. In Xcode settings add your Apple Account. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Expect to rebuild and reinstall when the short-lived provisioning profile expires.
+2. In Xcode settings add your Apple Account. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Rebuild and install in place within seven days.
 3. Select the HomePad scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
-4. On private Wi-Fi, hold the green Start server circle for five seconds. Release early to cancel. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
+4. After configuring HTTPS or isolating a development network, hold the green Start server circle for five seconds. Release early to cancel. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
 
 The default password is randomly generated. For isolated development only, stop the server and enable **Use admin as password** to use `admin` for both fields. Anyone who can reach HomePad can guess this login. The setting persists on the device. Disable it while stopped to restore the Keychain password.
 
@@ -159,7 +189,7 @@ Transfer the fixture to Files. Start HTTPS as above. In **Local AI**, paste the 
 
 ### Unsigned iPad IPA
 
-On an Apple silicon Mac with the full Xcode toolchain selected, run `bash scripts/package-ipa.sh` from a Git checkout. The script archives the committed sources at HEAD, uses the committed SwiftPM lockfile and builds the base Release variant for iPadOS 16+. It excludes local engines and workstation signing changes. Check `cd .build/distribution && shasum -a 256 -c HomePad.ipa.sha256`. Transfer HomePad.ipa to Files, open AltStore Classic, select My Apps, tap + and select it. AltStore must sign it with your account. Use a separate test device or app identity to preserve existing installations. No provisioning profile or credentials are supplied. The manual workflow runs the same build and retains an artifact in Actions only when explicitly dispatched. No releases or automatic uploads on push. Reproducibility here means traceable sources and build steps. Toolchain differences and ZIP timestamps can change the hash.
+On an Apple silicon Mac with the full Xcode toolchain selected, run `bash scripts/package-ipa.sh` from a Git checkout. The script archives the committed sources at HEAD, uses the committed SwiftPM lockfile and builds the base Release variant for iPadOS 16+. It excludes local engines and workstation signing changes. Check `cd .build/distribution && shasum -a 256 -c HomePad.ipa.sha256`. [User-side signing](docs/INSTALL.md) remains unverified. The manual workflow runs the same build and retains an artifact in Actions only when explicitly dispatched. No releases or automatic uploads on push. Reproducibility here means traceable sources and build steps. Toolchain differences and ZIP timestamps can change the hash.
 
 ### Optional MLX scalar inference
 
