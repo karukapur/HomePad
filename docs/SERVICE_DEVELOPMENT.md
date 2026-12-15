@@ -18,7 +18,7 @@ case "/api/clock":
     data = ["utc": ISO8601DateFormatter().string(from: Date())]
 ```
 
-Only the local test fixture needs loopback HTTP. Start HTTPS as in the [guide](../README.md#set-up-https), set URL to the displayed HTTPS origin, then run `curl --fail --user admin "$URL/api/clock"`. Expect a parseable UTC timestamp. Omit credentials for 401. Reject queries and writes. Stop and confirm it disappears. Use `git apply -R examples/clock.patch` to undo the example.
+Only the local test fixture needs loopback HTTP. Start HTTPS as in the [guide](GUIDE.md#set-up-https), set URL to the displayed HTTPS origin, then run `curl --fail --user admin "$URL/api/clock"`. Expect a parseable UTC timestamp. Omit credentials for 401. Reject queries and writes. Stop and confirm it disappears. Use `git apply -R examples/clock.patch` to undo the example.
 
 ## For an independent feature
 

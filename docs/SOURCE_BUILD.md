@@ -15,7 +15,7 @@ bash scripts/package-ipa.sh test
 (cd .build/altstore-test && shasum -a 256 -c SHA256SUMS)
 ```
 
-Package scripts use Git HEAD. A downloaded source ZIP has no Git metadata. For direct builds open the extracted Xcode project or use the Xcode command in README. In the kit use the replay method below. No external engine, WebAssembly, signing identity, certificate or model download is required. The synthetic training recipe is scripts/train-demo.swift. Use the included fixture for verification.
+Package scripts use Git HEAD. A downloaded source ZIP has no Git metadata. For direct builds open the extracted Xcode project or use the [Xcode build command](BUILD.md#build). In the kit use the replay method below. No external engine, WebAssembly, signing identity, certificate or model download is required. The synthetic training recipe is scripts/train-demo.swift. Use the included fixture for verification.
 
 ## From the source kit
 

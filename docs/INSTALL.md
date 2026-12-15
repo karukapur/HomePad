@@ -4,7 +4,7 @@
 
 ## Xcode on macOS
 
-For the source-only prerelease, clone the tag into a fresh directory. You need repository access while HomePad is private.
+For the source-only prerelease, clone the tag into a fresh directory.
 
 ```sh
 git clone --branch v0.1.0-alpha.1 --single-branch https://github.com/karukapur/HomePad.git HomePad-alpha
@@ -16,7 +16,7 @@ The GitHub source ZIP also works for an Xcode build. Extract it before opening t
 
 1. Install full Xcode with iOS support and Swift 6.2+. Select it under Settings → Locations. Use a clean checkout without LocalEngines. Open HomePad.xcodeproj. The first build requires access to the pinned packages.
 2. Sign in under Xcode → Settings → Accounts. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Choose your own team and a unique reverse-domain ID. Keep this edit local.
-3. Connect the unlocked iPad by USB, trust the Mac, pair and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) if prompted. Select the physical iPad, press Command-R, allow Local Network and follow [First connection](../README.md#first-connection).
+3. Connect the unlocked iPad by USB, trust the Mac, pair and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) if prompted. Select the physical iPad, press Command-R, allow Local Network and follow [HTTPS setup](GUIDE.md#set-up-https) and [connection checks](GUIDE.md#verify-from-another-computer).
 4. To refresh, use the same identity and Run again before expiry. After expiry try signing and reinstalling in place. Never delete the app as a first troubleshooting step.
 
 ## Unsigned IPA lab only
