@@ -1,15 +1,15 @@
-# Proposed issues
+# Contribution issues
 
-Local drafts. Use synthetic fixtures and describe the actual build tested.
+Check the [issue tracker](https://github.com/karukapur/HomePad/issues) for current status. Use synthetic fixtures and describe the actual build tested.
 
 |Label|Title|Acceptance criteria|
 |---|---|---|
-|Good first issue|Explain 423 in the browser|Show a link to the relevant local grant control after revocation. Cover the message with a Node test.|
-|Good first issue|Check links in the offline guide|Validate repository-relative destinations and anchors in CI without sending repository content externally.|
-|Help wanted|Reproduce the Chrome transfer timeout|Run ten cold and warm loopback uploads. Distinguish missing click, ticket, response and browser event without logging URLs.|
-|Hardware compatibility|Exercise the minimum OS|Test a real iPadOS 16 device with launch, login, stop, restart and Split View. Record model class and OS only.|
-|Security|Test grant expiry during transfer|Prove subsequent reads fail after revocation and temporary data is removed. Report vulnerabilities privately.|
-|Performance|Measure physical SFTP throughput|Record five verified transfer pairs, memory, thermal state and client timing with a dedicated test folder.|
-|Documentation|Validate refresh and upgrade instructions|On a disposable second account verify file and key persistence through re-signing. Record failures too.|
-|New services|Prototype the clock tutorial|Exercise exact-peer HTTPS and stop, with a denial test and no new socket. Keep it an example until reviewed.|
-|UI and accessibility|Check alternate confirmation|Test VoiceOver, keyboard, early release and large text. Verify exactly one callback or cancellation.|
+|Good first issue|[#1 Explain 423 in the browser](https://github.com/karukapur/HomePad/issues/1)|Show a link to the relevant local grant control after revocation. Cover the message with a Node test.|
+|Good first issue|[#2 Check links in the offline guide](https://github.com/karukapur/HomePad/issues/2)|Validate repository-relative destinations and anchors in CI without sending repository content externally.|
+|Help wanted|[#3 Reproduce the Chrome transfer timeout](https://github.com/karukapur/HomePad/issues/3)|Run ten cold and warm loopback uploads. Distinguish missing click, ticket, response and browser event without logging URLs.|
+|Hardware compatibility|[#4 Exercise the minimum OS](https://github.com/karukapur/HomePad/issues/4)|Test a real iPadOS 16 device with launch, login, stop, restart and Split View. Record model class and OS only.|
+|Security|[#5 Test grant expiry during transfer](https://github.com/karukapur/HomePad/issues/5)|Prove subsequent reads fail after revocation and temporary data is removed. Report vulnerabilities privately.|
+|Performance|[#6 Measure physical SFTP throughput](https://github.com/karukapur/HomePad/issues/6)|Record five verified transfer pairs, memory, thermal state and client timing with a dedicated test folder.|
+|Documentation|[#7 Validate refresh and upgrade instructions](https://github.com/karukapur/HomePad/issues/7)|On a disposable second account verify file and key persistence through re-signing. Record failures too.|
+|New services|[#8 Prototype the clock tutorial](https://github.com/karukapur/HomePad/issues/8)|Exercise exact-peer HTTPS and stop, with a denial test and no new socket. Keep it an example until reviewed.|
+|UI and accessibility|[#9 Check alternate confirmation](https://github.com/karukapur/HomePad/issues/9)|Test VoiceOver, keyboard, early release and large text. Verify exactly one callback or cancellation.|

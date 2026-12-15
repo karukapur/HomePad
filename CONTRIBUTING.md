@@ -1,8 +1,10 @@
 # Contributing to HomePad
 
-Start with the [issue ideas](docs/ISSUES.md), [architecture](docs/ARCHITECTURE.md) and [service tutorial](docs/SERVICE_DEVELOPMENT.md). Read the [code of conduct](CODE_OF_CONDUCT.md). Report security problems [privately](SECURITY.md).
+Choose a task from the [issue guide](docs/ISSUES.md) or [open issues](https://github.com/karukapur/HomePad/issues). Comment on the issue before starting. Use [Discussions](https://github.com/karukapur/HomePad/discussions) for setup questions and design proposals. Open a pull request against `main` and link the issue.
 
-Use a Mac, Xcode with iOS support, Swift 6.2+, OpenSSL 3, Python 3.9+, Node 20+ and OpenSSH. Start without optional engines. If necessary put Homebrew OpenSSL first on PATH. Branch from a clean checkout. Preserve the iPadOS 16 base and keep signing settings local.
+Read the [architecture](docs/ARCHITECTURE.md) and [service tutorial](docs/SERVICE_DEVELOPMENT.md). Read the [code of conduct](CODE_OF_CONDUCT.md). Report security problems [privately](SECURITY.md).
+
+Use a Mac, Xcode with iOS support, Swift 6.2+, OpenSSL 3, Python 3.10+, Node 20+ and OpenSSH. Start without optional engines. If necessary put Homebrew OpenSSL first on PATH. Branch from a fresh clone of `main`. If you have an earlier private checkout, reapply individual reviewed changes in the new clone. Never merge the earlier history. Use a GitHub noreply address and check both author and committer before pushing. Preserve the iPadOS 16 base and keep signing settings local.
 
 ```sh
 sh scripts/test-https.sh

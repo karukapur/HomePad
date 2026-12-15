@@ -1,22 +1,22 @@
-# HomePad — Your old iPad. Your new home server.
+# HomePad
 
-HomePad is an open-source personal server platform for compatible Apple devices, without jailbreaking. The current app runs on iPad. Keep it open and use a browser on another device to check its health, move a file or run a small local prediction. The Mac can disconnect after installation.
+HomePad turns an iPad into a foreground server for your private network. Keep it open and use a browser on another device to check its health, move a file or run a small local prediction. The Mac can disconnect after installation.
 
-**Developer preview · iPadOS 16+ · foreground only.** Build with Xcode on a Mac. Free Personal Team provisioning expires after **seven days**. Plan to reinstall in place. No public IPA or verified AltStore install yet. Never expose the server to the public internet.
+**[v0.1.0-alpha.1](https://github.com/karukapur/HomePad/releases/tag/v0.1.0-alpha.1) · Source-only developer preview · iPadOS 16+ · foreground only.** Build with Xcode on a Mac. Free Personal Team provisioning expires after **seven days**. Plan to reinstall in place. No public IPA or verified AltStore install yet. Never expose the server to the public internet.
 
 [Get started](#first-connection) · [Installation and troubleshooting](docs/INSTALL.md) · [Device evidence](docs/COMPATIBILITY_MATRIX.md) · [Release gates](docs/RELEASE.md)
 
 
 ## First connection
 
-1. Download the source, open `HomePad.xcodeproj` and let Xcode resolve packages. [Select your team, set a unique bundle ID and run on the iPad](#install-on-your-ipad).
+1. Clone the [tagged source](docs/INSTALL.md#xcode-on-macos), open `HomePad.xcodeproj` and let Xcode resolve packages. [Select your team, set a unique bundle ID and run on the iPad](#install-on-your-ipad).
 2. In **Remote Access**, [configure HTTPS](#set-up-https) with a trusted identity and the approved client's exact IPv4.
 3. On **Overview**, hold Start server for five seconds. Keep HomePad visible. In **Security**, reveal the password briefly. Open the displayed address on that client and sign in as `admin`. Stop at any certificate warning.
 4. Watch uptime change. Stop the server on the iPad and confirm the browser disconnects. Close the private browser window. To try a transfer, restart and [share a disposable folder](#personal-nas).
 
 |What you can try|Evidence and limits|
 |---|---|
-|Supported in this preview|Native dashboard, bounded monitoring history, browser health and local controls. [iPad screens](docs/DEMO.md) and [host tests](docs/IMPLEMENTATION_STATUS.md).|
+|Supported in this preview|Native dashboard, bounded monitoring history, browser health and local controls. [Walkthrough](docs/DEMO.md) and [host tests](docs/IMPLEMENTATION_STATUS.md).|
 |Development features|File sharing, media, static websites and foreground scripts. Chrome fixture tests cover the browser flow. **Published websites are available over HTTPS to the approved IP**, independent of dashboard login.|
 |Experimental, physically exercised|Exact-peer HTTPS, restricted SSH/SFTP, encrypted SQLite records, rear camera, Core ML, cellular tailnet access and Mac-to-iPad scalar jobs. Some checks used isolated harnesses.|
 |Optional builds|llama.cpp text generation, iPadOS 17+ MLX dense inference and a single-use LinuxRunner diagnostic. [Physical measurements](docs/BENCHMARKS.md). No pretrained weights included.|
@@ -30,7 +30,7 @@ Tested on an 11-inch iPad Pro (3rd generation, M1). The minimum deployment targe
 
 SwiftUI controls a [service manager](docs/ARCHITECTURE.md) on the iPad. FlyingFox serves the bundled dashboard and JSON API. Network.framework terminates TLS. Local grants limit sensitive features, Keychain stores device secrets and SQLite snapshots use AES-GCM. Shared files have different protections. [Read the security boundaries](SECURITY.md) before sharing anything.
 
-[Contribute](CONTRIBUTING.md) · [Starter issues](docs/ISSUES.md) · [Changelog](CHANGELOG.md) · [Demo and FAQ](docs/DEMO.md)
+[Contribute](CONTRIBUTING.md) · [Starter issues](docs/ISSUES.md) · [Discussions](https://github.com/karukapur/HomePad/discussions) · [Changelog](CHANGELOG.md) · [Demo and FAQ](docs/DEMO.md)
 
 HomePad includes adapted dashboard assets, catalogue entries and tests from [Homedroid](https://github.com/sudiptacmd/homedroid). The optional interpreter builds from [LinuxRunner](https://github.com/mxhm11cr/LinuxRunner). Distributed under [GNU GPL version 3](LICENSE). See [third-party credits and licenses](THIRD_PARTY.md).
 
@@ -49,13 +49,13 @@ Use a Mac with full Xcode, Swift 6.2 or later and iOS platform support. Tested w
 From the checkout root run
 
 ```sh
-swift test
+sh scripts/test-https.sh
 node --test scripts/dashboard.test.cjs
 xcodebuild -project HomePad.xcodeproj -scheme HomePad -destination 'generic/platform=iOS' -derivedDataPath .build/ipad CODE_SIGNING_ALLOWED=NO build
 open HomePad.xcodeproj
 ```
 
-Node 20+ is only needed for the dashboard checks. The generic build is unsigned and cannot be installed directly.
+The host tests use OpenSSL 3. See [contributor setup](CONTRIBUTING.md). Node 20+ is only needed for the dashboard checks. The generic build is unsigned and cannot be installed directly.
 
 ## Install on your iPad
 

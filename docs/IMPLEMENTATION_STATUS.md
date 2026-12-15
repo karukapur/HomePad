@@ -117,3 +117,7 @@ Removed untraceable npm payloads and prior dashboard symbols and captures throug
 ### Filtered preview verification · December 15
 
 8747670 packaged HomePad Test 101 and 102 plus an unsigned private base check. Both test inputs verified separate application identity and Keychain strings. Local-only Swift package replay with disabled repository cache passed. Resource files and plist values matched, executable hashes differed. 19 host XCTest with Chrome and offline WebKit, two Node and eight Python tests passed. SafariDriver rejected automation. No new installation or physical result. See RELEASE for the source-only decision, TESTER for manual verification, RELIABILITY for the observer, and INDEPENDENT_REVIEW for external review. Keep optional work deferred.
+
+### Source prerelease · December 15
+
+The filtered ebaed40 tree includes the application changes through the release hardening pass. A clean checkout passed 19 host XCTest cases, two Node dashboard tests and an unsigned generic iOS build. Contribution issues 1–9 are tracked on GitHub. Confirm removal of superseded Git objects before public visibility. No new simulator or device testing. Binary and marketing gates remain closed.
