@@ -125,3 +125,7 @@ The filtered ebaed40 tree includes the application changes through the release h
 ### Source preview documentation · December 15
 
 [Dark mode captures](DEMO.md#dark-mode-gallery) use the filtered 8a081dc source. A separate signed review build ran on the physical iPad for over five minutes with loopback status requests. The browser catalogue came from the macOS FileTests fixture in Chrome. No new remote, camera or simulator evidence. See the [operating guide](GUIDE.md) and [build instructions](BUILD.md). Existing release gates and pending device work remain unchanged.
+
+### GitHub Actions packaging · December 15
+
+[Preview checks on main](https://github.com/karukapur/HomePad/actions/runs/49613133929) built the app, then Xcode 26.6 treated the executable path after `-verify_arch arm64` as an architecture. Pass the executable first in both checks, before and after stripping. Xcode 27.2 on macOS accepted both orders locally. The corrected command accepted the arm64 app and rejected a request for x86_64. Two Node and four tailnet client tests passed. Confirm the unsigned archive and checksums on the hosted runner before merging. No simulator or device changes.
