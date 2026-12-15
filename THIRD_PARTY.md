@@ -1,14 +1,14 @@
 # Notices
 
-HomePad is GPL-3.0. The dashboard and portions of its tests derive from [Homedroid by sudiptacmd and contributors](https://github.com/sudiptacmd/homedroid/tree/122e8da16694f19eadca675f9478f63242351218), GPL-3.0, see LICENSE. Modified 2026-12-13 for HomePad. See docs/DEPENDENCIES.md for changes. Preserve notices and provide corresponding source including build files and changes when distributing binaries under GPLv3.
+HomePad is GPL-3.0. The dashboard and portions of its tests derive from [Homedroid by sudiptacmd and contributors](https://github.com/sudiptacmd/homedroid/tree/122e8da16694f19eadca675f9478f63242351218), GPL-3.0, see LICENSE. Modified 2026-12-13 through 2026-12-15 for HomePad. See docs/DEPENDENCIES.md for changes. Preserve notices and provide corresponding source including build files and changes when distributing binaries under GPLv3.
 
 [FlyingFox and FlyingSocks](https://github.com/swhitty/FlyingFox/tree/d7eeb6778b281b9c5705f9855db51d287faae89e), copyright 2022 Simon Whitty, unmodified MIT dependency. Keep the [full permission and warranty notice](HomePad/Core/Dashboard/FlyingFox.txt) bundled. MIT is GPLv3 compatible.
 
 The optional browser test uses unmodified [Playwright Core 1.56.1](https://github.com/microsoft/playwright/tree/v1.56.1), Apache-2.0, for Chrome automation. It is installed separately for tests only. See docs/DEPENDENCIES.md.
 
-## Embedded runtime
+## Release subset
 
-HomePad bundles the unmodified [MicroPython WebAssembly PyScript package 1.27.0](https://www.npmjs.com/package/@micropython/micropython-webassembly-pyscript/v/1.27.0) from [MicroPython](https://github.com/micropython/micropython/tree/v1.27.0/ports/webassembly). Copyright 2013–2025 Damien P. George and contributors. See the [MIT license](HomePad/Core/Runtime/MicroPython-LICENSE) and [Emscripten notices](HomePad/Core/Runtime/Emscripten-LICENSE) distributed alongside the runtime. HomePad supplies its own worker bootstrap and Swift adapter. The Scripts view uses the existing Homedroid terminal icon and theme tokens under GPL-3.0.
+The original 74 HomePad stroke symbols replace all previous dashboard icon paths under GPL-3.0. The historical MicroPython build by Damien P. George and contributors, its generated JavaScript and its WebAssembly are excluded from this distribution. See docs/LICENSING.md.
 
 The HomePad app catalogue adapts the pinned GPL-3.0 Homedroid apps.json identifiers and labels and dashboard.html module grid. HomePad replaces Android installers with local service links, capability filters and compatibility descriptions.
 

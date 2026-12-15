@@ -2,36 +2,6 @@ import XCTest
 @testable import HomePadCore
 
 final class ScriptTests: XCTestCase {
-    @MainActor func testPython() async {
-        let run = PythonRun()
-        let done = expectation(description: "Python result")
-        run.start("print(status['battery'] * 2)", snapshot: #"{"battery":42}"#) { state, output in
-            XCTAssertEqual(output.trimmingCharacters(in: .whitespacesAndNewlines), "84")
-            XCTAssertEqual(state, "Completed")
-            done.fulfill()
-        }
-        await fulfillment(of: [done], timeout: 10)
-        run.stop()
-    }
-}
-
-extension ScriptTests {
-    @MainActor func testTimeoutAndErrors() async {
-        for (source, expected) in [("while True: pass", "Timed out"), ("print(1/0)", "Failed"),
-                                   ("print('x'*12000)", "Completed")] {
-            let run = PythonRun()
-            let done = expectation(description: expected)
-            run.start(source, snapshot: "{}") { state, output in
-                XCTAssertEqual(state, expected)
-                XCTAssertFalse(output.isEmpty)
-                XCTAssertLessThan(output.count, 9401)
-                done.fulfill()
-            }
-            await fulfillment(of: [done], timeout: 10)
-            run.stop()
-        }
-    }
-
     @MainActor func testScriptAccess() async throws {
         let password = UUID().uuidString
         let server = DashboardService()
@@ -57,11 +27,12 @@ extension ScriptTests {
         try await call(403, origin: "http://example.org")
         try await call(400, minutes: -1)
         try await call(400, String(repeating: "a", count: 8193))
-        try await call(200, "while True: pass", language: "python", minutes: 1)
-        XCTAssertTrue(server.scripts.running)
+        try await call(400, "print(42)", language: "python")
+        try await call(200, "uptime", minutes: 1)
+        XCTAssertEqual(server.scripts.lastResult, "Completed")
         try await call(409)
         try await call(200, language: "stop")
-        XCTAssertEqual(server.scripts.lastResult, "Stopped")
+        XCTAssertEqual(server.scripts.lastResult, "Completed")
         XCTAssertEqual(server.scripts.interval, 0)
         server.scripts.disable()
         server.scripts.enable(lifetime: 0.3) { (device, 1) }

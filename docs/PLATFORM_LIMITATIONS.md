@@ -10,7 +10,7 @@ The app must remain foregrounded. Screen lock, reboot, suspension, memory pressu
 
 A started website is readable without a password from the approved HTTPS peer. Use only trusted static content. Only publish a dedicated build output folder. JSON, JavaScript, text, PDFs and other supported assets may contain secrets. Do not put credentials in file names or paths. Website request events include method and status only. Stop all websites on the iPad to revoke publication independently of file sharing. The dashboard and websites use separate ports but browsers may share cookies across ports on a host. Do not rely on cookies for sensitive content.
 
-MicroPython implements a subset of Python. No pip, shell processes, native extensions or persistent filesystem. WebKit runs bundled WebAssembly under its own engine policy. MicroPython can access worker JavaScript. The page restricts network loads via CSP but this is not a hardened sandbox for hostile code. A script may exhaust WebKit memory before its deadline. Use only your own trusted code and isolated development Wi-Fi. Scripts are off by default. Schedules are temporary, with no background execution or catch-up.
+Only built-in commands are available. No shell or Python interpreter.
 
 Playback holds a descriptor until close, replacement or grant expiry. Renaming or deleting a file does not by itself revoke that descriptor. Stop the share before withdrawing content. A file edited in place can change during playback. No transcoding, codec downloads, playlist proxy or public media endpoint is provided.
 

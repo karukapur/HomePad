@@ -25,7 +25,6 @@ import FlyingFox
     private var expires = Date.distantPast
     private var expiry: Task<Void, Never>?
     private var timer: Task<Void, Never>?
-    private var interpreter: PythonRun?
     private var scheduled: Job?
     private var history = [Entry]()
     private var sample: (() -> (Device, Int))?
@@ -46,7 +45,6 @@ import FlyingFox
         timer = nil
         scheduled = nil
         interval = 0
-        interpreter?.stop()
     }
 
     public func disable() {
@@ -82,27 +80,12 @@ import FlyingFox
     private func execute(_ job: Job) {
         guard let sample, !running, Date() < expires else { return }
         let (device, uptime) = sample()
-        if job.language == "command" {
-            let command = job.source.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let result = Self.utility(command, device: device, uptime: uptime) else {
-                record(job.language, "Failed", "Unsupported command. Enter help for the list.")
-                return
-            }
-            record(job.language, "Completed", result)
+        let command = job.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let result = Self.utility(command, device: device, uptime: uptime) else {
+            record(job.language, "Failed", "Unsupported command. Enter help for the list.")
             return
         }
-        guard let data = try? JSONEncoder().encode(device),
-              var status = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
-        status["uptime"] = uptime
-        guard let snapshot = try? JSONSerialization.data(withJSONObject: status) else { return }
-        let run = PythonRun()
-        running = true
-        interpreter = run
-        run.start(job.source, snapshot: String(decoding: snapshot, as: UTF8.self)) { [weak self] state, output in
-            self?.running = false
-            self?.interpreter = nil
-            self?.record(job.language, state, output)
-        }
+        record(job.language, "Completed", result)
     }
 
     private func start(_ job: Job) {
@@ -136,7 +119,7 @@ import FlyingFox
             guard self.code == code, Date() < expires else { return reject(.locked) }
             if job.language == "stop" { stop() }
             else {
-                guard ["python","command"].contains(job.language), [0,1,5,15].contains(job.minutes),
+                guard job.language == "command", [0,1,5,15].contains(job.minutes),
                       !job.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       !job.source.utf8.contains(0), job.source.utf8.count <= 8192 else { return reject(.badRequest) }
                 guard !running, scheduled == nil else { return reject(.conflict) }

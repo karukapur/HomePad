@@ -404,7 +404,7 @@ struct ControlPanel: View {
             if tls { CameraControls(service: service) }
         case .scripts:
             if service.active != nil { ScriptControls(scripts: service.scripts, enable: service.enableScripts) }
-            else { Text("Start the dashboard to enable MicroPython.") }
+            else { Text("Start the dashboard to enable built-in commands.") }
         case .logs: EmptyView()
         case .settings:
             Picker("Sample every", selection: $interval) {
@@ -538,7 +538,7 @@ private struct ScriptControls: View {
     var body: some View {
         Section("Scripts") {
             if let code = scripts.code {
-                LabeledContent("Interpreter", value: scripts.running ? "Running" : "Ready")
+                LabeledContent("Commands", value: scripts.running ? "Running" : "Ready")
                 if scripts.interval > 0 {
                     LabeledContent("Repeat", value: "Every \(scripts.interval) min")
                 }
@@ -555,7 +555,7 @@ private struct ScriptControls: View {
                 }
                 Button("Turn off scripts", role: .destructive) { scripts.disable() }
             } else {
-                Text("Anyone with the login and script code can run MicroPython on this iPad. Use only trusted scripts.")
+                Text("Anyone with the login and script code can run built-in commands on this iPad. Use only trusted scripts.")
                 Button("Allow scripts for 30 minutes") { enable(); reveal = true }
             }
         }

@@ -4,9 +4,8 @@ HomePad is an open-source personal server platform for compatible Apple devices,
 
 **Developer preview · iPadOS 16+ · foreground only.** Build with Xcode on a Mac. Free Personal Team provisioning expires after **seven days**. Plan to reinstall in place. No public IPA or verified AltStore install yet. Never expose the server to the public internet.
 
-[Get started](#first-connection) · [Installation and troubleshooting](docs/INSTALL.md) · [16-second screen tour](docs/media/tour.gif) · [Device evidence](docs/COMPATIBILITY_MATRIX.md) · [Release gates](docs/RELEASE.md)
+[Get started](#first-connection) · [Installation and troubleshooting](docs/INSTALL.md) · [Device evidence](docs/COMPATIBILITY_MATRIX.md) · [Release gates](docs/RELEASE.md)
 
-![HomePad on a physical iPad showing its loopback server, the circular stop control and sampled metrics](docs/media/overview.png)
 
 ## First connection
 
@@ -26,7 +25,6 @@ HomePad is an open-source personal server platform for compatible Apple devices,
 
 Tested on an 11-inch iPad Pro (3rd generation, M1). The minimum deployment target is a build constraint. Older iPads and iPadOS 16 hardware still need testing.
 
-![Storage volume chart on the review iPad](docs/media/storage.png)
 
 ### How it works
 
@@ -120,11 +118,11 @@ See [architecture](docs/ARCHITECTURE.md), [API](docs/API_COMPATIBILITY.md), [lim
 ## Scripts
 
 1. Start the dashboard on the iPad. Under Scripts tap **Allow scripts for 30 minutes**. Only enable this on isolated Wi-Fi with trusted devices.
-2. In the dashboard open **Scripts** and enter the separate script code. Try **Run** with the sample or use `print(status)` to see all available readings. Optional values such as battery may be missing.
+2. In the dashboard open **Scripts** and enter the separate script code. Run the sample uptime command.
 3. Choose **Command** for one of `date`, `uptime`, `df -h`, `uname`, `echo TEXT` or `help`. These are iPad equivalents. Uptime measures the dashboard. Pipes, redirection and shell expansion are unavailable.
 4. Choose a repeat interval and **Start schedule** to run immediately and every 1, 5 or 15 minutes. One job can run at a time. **Stop schedule** cancels it. Disconnecting the browser leaves the schedule running. **Turn off scripts** on iPad revokes access and clears the last ten results. Backgrounding HomePad, stopping the server or reaching 30 minutes also ends access.
 
-Each MicroPython run starts fresh. Use print for output. Keep source and standard output within 8 KiB each. Runs time out after five seconds. No drafts or schedules are saved across sessions. Use only trusted scripts. See [runtime limitations](docs/PLATFORM_LIMITATIONS.md).
+Only the six built-in utilities are enabled. This source preview excludes MicroPython.
 
 ## Dashboard access
 

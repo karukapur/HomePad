@@ -109,3 +109,7 @@ Remote web listeners require TLS and exact peer. Removed weak login and added in
 ### Final alpha review
 
 480776d and sanitized equivalent de09e05 passed clean base host tests (20) and unsigned generic Release packaging. See RELEASE for exact hashes, commands and four gates. scripts/stage-source.py verified private source staging including eight locked SwiftPM checkouts. scripts/publication-copy.py rehearsed an isolated metadata rewrite and Gitleaks rescan. See LICENSING, TESTER, BRANDING and RELIABILITY. Chrome wrong-target race reproduced and regression passed. Safari automation disabled. Pending owner-controlled spare-device signing, actual elapsed renewal and expiry, higher build upgrade, 24/72 h trials and independent security and rights verification. No changes to installed app. Keep all prior independent phases deferred during stabilization.
+
+### Isolated source subset · December 15
+
+Removed untraceable npm payloads and prior dashboard symbols and captures throughout the publication copy only. Replaced all 74 symbols, retained command jobs and scheduling, rejected Python. The original app and repository remain untouched. Test packaging applies a separate ID, test Keychain labels and process measurements only in disposable export. See LICENSING. Next verify two unsigned test archives, clean source replay, read-only soak client and independent review.

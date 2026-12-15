@@ -33,6 +33,6 @@ let package = Package(
         .target(name: "HomePadCore", dependencies: guestProducts + mlxProducts + [
             "FlyingFox", .product(name: "NIOSSH", package: "swift-nio-ssh"),
             .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOPosix", package: "swift-nio")
-        ] + (hasLlama ? [.target(name: "llama")] : []), path: "HomePad/Core", resources: [.process("Dashboard"), .copy("Runtime"), .copy("Models")], linkerSettings: frameworks),
+        ] + (hasLlama ? [.target(name: "llama")] : []), path: "HomePad/Core", resources: [.process("Dashboard"), .copy("Models")], linkerSettings: frameworks),
         .testTarget(name: "CoreTests", dependencies: ["HomePadCore"], path: "Tests")
     ], swiftLanguageModes: [.v5])

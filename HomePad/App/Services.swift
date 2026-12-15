@@ -132,7 +132,7 @@ extension DashboardService {
             row(.database, "Databases", "SQLite", "Encrypted record access", codes[.database] != nil, url + "/api/v1/database", secure),
             row(.ai, "AI and computation", ai, modelLoading ? "Loading model" : inferenceActive ? "Inference in progress" : "One trusted model",
                 gguf || codes[.predict] != nil, url + (gguf ? "/v1/completions" : "/api/v1/predict"), secure),
-            row(.scripts, "AI and computation", "MicroPython", scripts.running ? "Executing" : "Interpreter access", scripts.code != nil, url + "/api/scripts", web),
+            row(.scripts, "AI and computation", "built-in commands", scripts.running ? "Executing" : "Command access", scripts.code != nil, url + "/api/scripts", web),
             row(.linux, "Linux applications", "LinuxRunner", guestState.isEmpty ? "Fixed guest only" : guestState,
                 guestState == "Running", "Local", guestState.isEmpty ? "Runtime absent" : guestState == "Idle" ? secure : "Single use"),
             row(.camera, "Multimedia", "AVFoundation", cameraStarting ? "Starting" : "JPEG stream", codes[.camera] != nil,

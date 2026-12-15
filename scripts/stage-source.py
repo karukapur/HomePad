@@ -37,4 +37,4 @@ for pin in json.loads(Path("Package.resolved").read_text())["pins"]:
 with (out / "SHA256SUMS").open("w") as manifest:
     for file in sources:
         print(hashlib.sha256(file.read_bytes()).hexdigest(), file.name, sep="  ", file=manifest)
-print("Private review only. MicroPython upstream build inputs and rights review outstanding.")
+print("Exact application and eight dependency sources staged. Review before distribution.")

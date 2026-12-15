@@ -4,14 +4,7 @@
 
 **Technical description** — A SwiftUI control panel manages a foreground Swift service on stock iPadOS. FlyingFox serves an offline dashboard, Network.framework handles HTTPS and SwiftNIO SSH supports restricted commands and scoped SFTP. A local scalar model demonstrates Core ML. See [tested boundaries](COMPATIBILITY_MATRIX.md).
 
-[Screen tour](media/tour.gif) is a sequence of actual app-window captures with timed holds. The stopped control is from the earlier December 14 layout review. The active views are December 15 loopback runs on iPad13,4. Selection was programmatic. The prediction message comes from the disposable harness. It displays the model's measured output. The web image uses the macOS Chrome test server and synthetic device fields.
-
-|Start control|Running overview|
-|---|---|
-|![Hold Start for five seconds](media/start.png)|![Active listener](media/overview.png)|
-|![Storage chart](media/storage.png)|![Live monitor](media/monitor.png)|
-|![Services](media/services.png)|![Security](media/security.png)|
-|![Core ML developer check](media/prediction.png)|![Chrome dashboard on loopback](media/web.png)|
+Previous captures are excluded from the source preview.
 
 ### Record a one-minute live walkthrough
 

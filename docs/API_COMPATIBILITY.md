@@ -45,7 +45,7 @@ Separate site listeners support GET and HEAD only. Directory URLs use index.html
 
 ## Scripts
 
-GET /api/scripts returns running, optional scheduled job, remaining seconds and up to ten history entries, newest first. Basic authentication and X-HomePad-Script-Key are required. POST additionally requires the dashboard Origin and a JSON body such as `{"language":"python","source":"print(status)","minutes":0}`. Use command for a single utility or `{"language":"stop","source":"","minutes":0}` to cancel. Supported intervals are 0 (once), 1, 5 and 15 minutes. Success returns current state. Poll GET for completion. Invalid input returns 400, wrong key or origin 403, occupied runner 409 and disabled access 423. Scripts are limited to 8192 UTF-8 bytes and request bodies to 32768 bytes.
+GET /api/scripts returns running, optional scheduled job, remaining seconds and up to ten history entries, newest first. Basic authentication and X-HomePad-Script-Key are required. POST additionally requires the dashboard Origin and a JSON body such as `{"language":"command","source":"uptime","minutes":0}`. Use command for a single utility or `{"language":"stop","source":"","minutes":0}` to cancel. Supported intervals are 0 (once), 1, 5 and 15 minutes. Success returns current state. Poll GET for completion. Invalid input returns 400, wrong key or origin 403, occupied runner 409 and disabled access 423. Scripts are limited to 8192 UTF-8 bytes and request bodies to 32768 bytes.
 
 ## Catalogue and playback
 
