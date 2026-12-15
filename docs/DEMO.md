@@ -13,7 +13,7 @@ The [README gallery](../README.md#demo) uses new captures from the public source
 - **iPad** — A separately signed review build on an 11-inch M1 iPad Pro selected the native screens in dark mode. The app sampled real process CPU and memory over five minutes while a local client requested status in bursts. The address shown is the standard loopback address on the device. Remote access requires [HTTPS](GUIDE.md#set-up-https).
 - **Browser** — Chrome on macOS opened the bundled dashboard against the public build’s loopback test server. The catalogue shows the available browser tools. This capture does not demonstrate a remote connection.
 
-These are app-window and browser captures. No camera footage, personal files, sign-in data or historic dashboard artwork is included.
+The iPad images show the main pane of each original capture. Cropping removes the distorted sidebar and incomplete rows at the bottom. The browser capture is unchanged. No camera footage, personal files, sign-in data or historic dashboard artwork is included.
 
 ### Record a one-minute live walkthrough
 
