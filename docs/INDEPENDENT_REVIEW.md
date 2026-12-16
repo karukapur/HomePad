@@ -19,9 +19,9 @@ python3 scripts/test-soak.py
 
 Run individual negative suites with `sh scripts/test-https.sh --filter SecureTests`, substituting the class name below. The wrapper creates a one-day loopback identity and removes its temporary directory. Inspect the expectations and repeat them independently before relying on them. Test counts describe this base configuration only.
 
-|Suite and source under HomePad|Prior exposure and expected denials|
+|Suite and source under PadDock|Prior exposure and expected denials|
 |---|---|
-|ServerTests, Core/Server.swift and App/HomePad.swift|Former LAN HTTP and username shortcut. Remote cleartext construction and weak starts fail. Wrong credentials get 401, changed credentials revoke old login. Check legacy preferences and launch argument on disposable upgrade.|
+|ServerTests, Core/Server.swift and App/PadDock.swift|Former LAN HTTP and username shortcut. Remote cleartext construction and weak starts fail. Wrong credentials get 401, changed credentials revoke old login. Check legacy preferences and launch argument on disposable upgrade.|
 |SecureTests, Core/SecureGateway.swift and Worker.swift|Previously unbounded request head and insufficient server identity checks. Wrong IP, untrusted certificate and wrong worker pin fail. Check counters, fragmented heads, bad framing, over-limit bodies, wrong origin, expired and revoked grants.|
 |WebsiteTests and SecureTests, Core/Websites.swift|Former unrestricted LAN site ports. Deny wrong origin, missing writable grant, unsafe paths and unauthorized deployment. A stopped listener must remain stopped on restart. Confirm another peer cannot read public site content.|
 |FileTests, Core/FileShare.swift, FileStore.swift and Playback.swift|Reject traversal, hidden files, links, overwrite, ticket reuse and writes on read-only grants. Check open transfers and playback after revocation.|

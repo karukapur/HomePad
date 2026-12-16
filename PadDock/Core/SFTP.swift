@@ -2,7 +2,7 @@ import Foundation
 import NIOCore
 import NIOSSH
 
-/// Adapter between Citadel's decoded operations and HomePad's scoped descriptors.
+/// Adapter between Citadel's decoded operations and PadDock's scoped descriptors.
 /// Each SSH session has a separate handle table, used only on the SSH event loop.
 final class SFTPStorage: ChannelInboundHandler {
     typealias InboundIn = SFTPMessage

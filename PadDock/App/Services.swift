@@ -1,5 +1,5 @@
 import SwiftUI
-import HomePadCore
+import PadDockCore
 
 enum Component: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard", ssh = "SSH and SFTP", files = "File sharing", sites = "Websites"
@@ -204,7 +204,7 @@ struct ServerDisplay: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Label(server.active == nil ? "Stopped" : "HomePad running", systemImage: "server.rack").font(.title.bold())
+                Label(server.active == nil ? "Stopped" : "PadDock running", systemImage: "server.rack").font(.title.bold())
                 Text(server.duration).font(.largeTitle.monospacedDigit())
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200))], spacing: 12) {
                     MetricTile("Services", String(count), "server.rack")
@@ -216,7 +216,7 @@ struct ServerDisplay: View {
                 if server.active?.secure == false { Text("Unencrypted HTTP · trusted development LAN only").foregroundStyle(.orange) }
                 if server.runningSites > 0 { Text("Client-restricted websites active").foregroundStyle(.orange) }
                 if let issue = server.events.first(where: { $0.severity != "Info" }) { Text("Last warning · " + issue.line).foregroundStyle(.orange) }
-                Text("Keep HomePad in the foreground.").foregroundStyle(.secondary)
+                Text("Keep PadDock in the foreground.").foregroundStyle(.secondary)
                 Button("Return to management") { mode = false }.buttonStyle(.borderedProminent).controlSize(.large)
             }.frame(maxWidth: 740).padding(32)
         }.frame(maxWidth: .infinity).background(Color.black.ignoresSafeArea())

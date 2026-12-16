@@ -1,5 +1,5 @@
 import SwiftUI
-import HomePadCore
+import PadDockCore
 import Network
 import Security
 
@@ -68,8 +68,8 @@ final class WiFi: ObservableObject {
                 self?.refreshTunnel()
             }
         }
-        paths.start(queue: DispatchQueue(label: "HomePad.Path"))
-        monitor.start(queue: DispatchQueue(label: "HomePad.WiFi"))
+        paths.start(queue: DispatchQueue(label: "PadDock.Path"))
+        monitor.start(queue: DispatchQueue(label: "PadDock.WiFi"))
     }
     deinit { monitor.cancel(); paths.cancel() }
 

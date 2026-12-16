@@ -2,13 +2,13 @@
 # Run in a fresh extracted corresponding-source directory on macOS.
 set -euo pipefail
 shasum -a 256 -c SHA256SUMS
-test ! -e HomePad || { echo 'Use a new extraction directory' >&2; exit 1; }
+test ! -e PadDock || { echo 'Use a new extraction directory' >&2; exit 1; }
 for archive in *.tar.gz; do tar -xzf "$archive"; done
 mv flyingfox FlyingFox
 python3 - <<'PY'
 from pathlib import Path
 import re
-for root in ['HomePad', 'swift-nio-ssh', 'swift-nio', 'swift-crypto']:
+for root in ['PadDock', 'swift-nio-ssh', 'swift-nio', 'swift-crypto']:
     manifest = Path(root, 'Package.swift')
     source = manifest.read_text()
     def local(match):
@@ -21,16 +21,16 @@ for root in ['HomePad', 'swift-nio-ssh', 'swift-nio', 'swift-crypto']:
         raise SystemExit('Check manifest pins for ' + root)
     manifest.write_text(updated)
 PY
-mv HomePad source
+mv PadDock source
 cd source
 mv Package.resolved ../swiftpm-original.lock
-mv HomePad.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ../xcode-original.lock
+mv PadDock.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ../xcode-original.lock
 case "${1:-base}" in
   test) python3 scripts/test-variant.py "$(head -1 ../revision.txt)" ;;
   base) ;;
   *) exit 2 ;;
 esac
-xcodebuild -project HomePad.xcodeproj -scheme HomePad -configuration Release \
+xcodebuild -project PadDock.xcodeproj -scheme PadDock -configuration Release \
     -destination generic/platform=iOS -derivedDataPath ../Rebuilt \
     -disablePackageRepositoryCache -skipPackageUpdates \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build

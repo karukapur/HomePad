@@ -1,7 +1,7 @@
-diff --git a/HomePad/Core/Server.swift b/HomePad/Core/Server.swift
+diff --git a/PadDock/Core/Server.swift b/PadDock/Core/Server.swift
 index ad183bf..e0684a1 100644
---- a/HomePad/Core/Server.swift
-+++ b/HomePad/Core/Server.swift
+--- a/PadDock/Core/Server.swift
++++ b/PadDock/Core/Server.swift
 @@ -845,6 +845,11 @@ public struct Listener: Equatable {
                  ]
                  data = ["status": status, "services": services, "logs": logs, "catalogue": capabilities] as [String: Any]

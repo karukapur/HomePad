@@ -27,7 +27,7 @@ Nominal thermal state at every trial boundary. CPU ran first. Process footprint 
 
 To reproduce, build with DEBUG as in IMPLEMENTATION_STATUS. Copy the verified file using devicectl device copy to with appDataContainer, the installed bundle ID and destination tmp/HomePad-2e8040ce-profile.gguf. Launch with --check-native-services --profile-smol --wait-for-trace and attach Metal System Trace to the new PID within 15 seconds. Keep console output and traces private.
 
-A separate xctrace Metal System Trace recording attached to HomePad PID 1152 before decoding. The metal-gpu-intervals export contained 768 Compute Command intervals for this process on the Compute channel, excluding 193 Blit Command intervals. The metal-object-label export recorded ggml_metal in the same window. This is physical GPU activity during the inference workload. It does not establish that all operations ran on Metal. The first trace started too late and was excluded. Raw system traces stay local.
+A separate xctrace Metal System Trace recording attached to PadDock PID 1152 before decoding. The metal-gpu-intervals export contained 768 Compute Command intervals for this process on the Compute channel, excluding 193 Blit Command intervals. The metal-object-label export recorded ggml_metal in the same window. This is physical GPU activity during the inference workload. It does not establish that all operations ran on Metal. The first trace started too late and was excluded. Raw system traces stay local.
 
 ### Recovery soak
 

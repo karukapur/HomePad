@@ -1,6 +1,6 @@
 # Foreground architecture
 
-HomePad.xcodeproj builds the iPad SwiftUI app and links the local HomePadCore package. Keeping the dashboard in the package resource bundle allows the same listener and exact HTML to run under macOS XCTest. HomePad/App contains platform-specific code. No runtime host, external assets or build script.
+PadDock.xcodeproj builds the iPad SwiftUI app and links the local PadDockCore package. Keeping the dashboard in the package resource bundle allows the same listener and exact HTML to run under macOS XCTest. PadDock/App contains platform-specific code. No runtime host, external assets or build script.
 
 The ControlPanel owns one DashboardService. Remote startup requires a device-only Keychain secret, identity and exact peer. Legacy weak preferences and launch arguments have no effect. The main actor serializes transitions. Changed endpoints cancel the previous listener and a generation number rejects stale callbacks. Active requires both FlyingFox and gateway readiness.
 

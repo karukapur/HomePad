@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Renamed HomePad to PadDock. Existing installations retain their [identifiers and storage](docs/BRANDING.md).
+
 ## v0.1.0-alpha.1 · Source-only prerelease
 
 - Manage a foreground dashboard, inspect metrics and confirm sensitive actions on iPad.

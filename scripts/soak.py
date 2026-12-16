@@ -1,4 +1,4 @@
-"""Read-only Mac observer for HomePad Test. Only aggregate readings leave memory."""
+"""Read-only Mac observer for PadDock Test. Only aggregate readings leave memory."""
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -112,7 +112,7 @@ def main():
     marker = Path(__file__).resolve().parents[1] / "examples/hello-ipad/index.html"
     digest = hashlib.sha256(marker.read_bytes()).hexdigest()
     trial = Trial(args.revision, args.build, digest)
-    auth = "Basic " + base64.b64encode(("admin:" + getpass.getpass("HomePad Test password: ")).encode()).decode()
+    auth = "Basic " + base64.b64encode(("admin:" + getpass.getpass("PadDock Test password: ")).encode()).decode()
     duration = args.hours * 3600
     os.umask(0o077)
     with args.out.open("x") as log, ThreadPoolExecutor(max_workers=2) as pool:

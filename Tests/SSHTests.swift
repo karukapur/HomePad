@@ -1,7 +1,7 @@
 #if os(macOS)
 import XCTest
 import CryptoKit
-@testable import HomePadCore
+@testable import PadDockCore
 
 final class SSHTests: XCTestCase {
     func testStandardClient() async throws {
@@ -29,7 +29,7 @@ final class SSHTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let store = try FileStore(directory: directory)
         let server = try RestrictedSSH(key: host, authorizedLine: line, peer: "127.0.0.1", storage: store, writable: true, event: { _ in }) {
-            $0 == "help" ? "HomePad commands" : nil
+            $0 == "help" ? "PadDock commands" : nil
         }
         let port = UInt16.random(in: 31000...45000)
         try await server.start(ip: "127.0.0.1", port: port)
@@ -43,7 +43,7 @@ final class SSHTests: XCTestCase {
         }
         let allowed = try ssh("good", "help")
         XCTAssertEqual(allowed.0, 0, allowed.1)
-        XCTAssertTrue(allowed.1.contains("HomePad commands"))
+        XCTAssertTrue(allowed.1.contains("PadDock commands"))
         XCTAssertEqual(try ssh("good", "unsupported").0, 126)
         XCTAssertNotEqual(try ssh("other", "help").0, 0)
         let options = ["-F","/dev/null","-o","BatchMode=yes","-o","IdentitiesOnly=yes","-o","IdentityAgent=none",

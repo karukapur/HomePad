@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import HomePadCore
+@testable import PadDockCore
 
 final class DatabaseTests: XCTestCase {
     func testArchiveAndPolicy() async throws {

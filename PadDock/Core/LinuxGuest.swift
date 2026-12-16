@@ -1,11 +1,11 @@
 import Foundation
-#if canImport(HomePadLinux) && os(iOS) && !targetEnvironment(simulator)
-import HomePadLinux
+#if canImport(PadDockLinux) && os(iOS) && !targetEnvironment(simulator)
+import PadDockLinux
 #endif
 
 /// The linked kernel owns global state. Admit a single, fixed guest per app process.
 enum LinuxGuest {
-    #if canImport(HomePadLinux) && os(iOS) && !targetEnvironment(simulator)
+    #if canImport(PadDockLinux) && os(iOS) && !targetEnvironment(simulator)
     static let available = true
     static func run() async -> String {
         await Task.detached(priority: .utility) {

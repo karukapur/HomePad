@@ -22,7 +22,7 @@ struct CameraFrame: Encodable {
 
 #if os(iOS)
 final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private let queue = DispatchQueue(label: "HomePad.camera", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "PadDock.camera", qos: .userInitiated)
     private let session = AVCaptureSession()
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var previous = 0.0

@@ -1,6 +1,6 @@
 import XCTest
 import CoreImage
-@testable import HomePadCore
+@testable import PadDockCore
 
 final class CameraTests: XCTestCase {
     func testFrameEncoding() throws {

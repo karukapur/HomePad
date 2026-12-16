@@ -1,6 +1,6 @@
 # Security policy
 
-Only the current development branch is under review. There is no supported production release or guaranteed response time. Keep HomePad off public networks. Stop the server, revoke grants and disconnect affected clients if compromise is suspected. Rotate affected credentials through their issuer and replace compromised keys. Preserve private evidence securely.
+Only the current development branch is under review. There is no supported production release or guaranteed response time. Keep PadDock off public networks. Stop the server, revoke grants and disconnect affected clients if compromise is suspected. Rotate affected credentials through their issuer and replace compromised keys. Preserve private evidence securely.
 
 ## Report privately
 

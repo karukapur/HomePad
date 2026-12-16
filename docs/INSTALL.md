@@ -4,28 +4,28 @@
 
 ## Xcode on macOS
 
-For the source-only prerelease, clone the tag into a fresh directory.
+For the current PadDock source, clone the default branch into a fresh directory. The [original alpha](https://github.com/karukapur/PadDock/releases/tag/v0.1.0-alpha.1) still uses `HomePad.xcodeproj` and the HomePad scheme. Follow the instructions inside that tag to reproduce it.
 
 ```sh
-git clone --branch v0.1.0-alpha.1 --single-branch https://github.com/karukapur/HomePad.git HomePad-alpha
-cd HomePad-alpha
-open HomePad.xcodeproj
+git clone https://github.com/karukapur/PadDock.git PadDock
+cd PadDock
+open PadDock.xcodeproj
 ```
 
 The GitHub source ZIP also works for an Xcode build. Extract it before opening the project. Use a separate bundle ID for testing alongside an existing installation.
 
-1. Install full Xcode with iOS support and Swift 6.2+. Select it under Settings → Locations. Use a clean checkout without LocalEngines. Open HomePad.xcodeproj. The first build requires access to the pinned packages.
-2. Sign in under Xcode → Settings → Accounts. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Choose your own team and a unique reverse-domain ID. Keep this edit local.
+1. Install full Xcode with iOS support and Swift 6.2+. Select it under Settings → Locations. Use a clean checkout without LocalEngines. Open PadDock.xcodeproj. The first build requires access to the pinned packages.
+2. Sign in under Xcode → Settings → Accounts. Select the PadDock target → Signing & Capabilities → Automatically manage signing. Choose your own team and a unique reverse-domain ID. Keep this edit local.
 3. Connect the unlocked iPad by USB, trust the Mac, pair and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) if prompted. Select the physical iPad, press Command-R, allow Local Network and follow [HTTPS setup](GUIDE.md#set-up-https) and [connection checks](GUIDE.md#verify-from-another-computer).
 4. To refresh, use the same identity and Run again before expiry. After expiry try signing and reinstalling in place. Never delete the app as a first troubleshooting step.
 
 ## Unsigned IPA lab only
 
-Use the [step-by-step test guide](TESTER.md) for isolated HomePad Test builds. Never install a base IPA over an existing installation. Record refresh and expiry separately.
+Use the [step-by-step test guide](TESTER.md) for the original isolated QA builds. Never install a base IPA over an existing installation. Record refresh and expiry separately.
 
 Run `bash scripts/package-ipa.sh` from a clean Git checkout. In `.build/distribution`, run `shasum -a 256 -c SHA256SUMS` and compare revision.txt to the intended commit. A matching checksum verifies bytes against the manifest. Verify its origin separately. The unsigned archive cannot launch directly.
 
-There is no verified Windows build or Windows installation path. To **test** user signing on macOS or Windows, follow [AltServer setup](https://faq.altstore.io/altstore-classic/altserver) for your OS on an isolated test device. Install Classic, transfer the checked IPA to Files and try My Apps → +. Use only the vendor's signing UI. Follow [Classic's refresh guide](https://faq.altstore.io/altstore-classic/your-altstore) with AltServer reachable before expiry. Record the OS, tool versions, installed ID, first launch, HTTPS smoke, refresh and in-place upgrade. No successful HomePad Classic install is claimed. Never send account credentials to maintainers or a signing website.
+There is no verified Windows build or Windows installation path. To **test** user signing on macOS or Windows, follow [AltServer setup](https://faq.altstore.io/altstore-classic/altserver) for your OS on an isolated test device. Install Classic, transfer the checked IPA to Files and try My Apps → +. Use only the vendor's signing UI. Follow [Classic's refresh guide](https://faq.altstore.io/altstore-classic/your-altstore) with AltServer reachable before expiry. Record the OS, tool versions, installed ID, first launch, HTTPS smoke, refresh and in-place upgrade. No successful PadDock Classic install is claimed. Never send account credentials to maintainers or a signing website.
 
 ## Upgrade without losing data
 

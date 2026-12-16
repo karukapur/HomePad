@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import HomePadCore
+@testable import PadDockCore
 
 final class GGUFTests: XCTestCase {
     func testBounds() throws {

@@ -1,5 +1,5 @@
 import XCTest
-@testable import HomePadCore
+@testable import PadDockCore
 
 final class NativeManagementTests: XCTestCase {
     @MainActor func testHostedActions() async throws {

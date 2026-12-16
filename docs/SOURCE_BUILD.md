@@ -1,4 +1,6 @@
-# Corresponding source and build reproduction
+# PadDock source and historical build reproduction
+
+For current PadDock outputs see [Build and test](BUILD.md). The steps below preserve the original private QA filenames and paths.
 
 The unsigned verification builds use 874767019dc23b242099bb545d4bb71ef724a2c4. Use that revision for the original build. The subsequent review kit changes tests, documentation and helper tools only. Check the release manifests before building. Original working branches and previous IPA archives are outside the release.
 
