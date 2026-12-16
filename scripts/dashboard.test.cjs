@@ -4,7 +4,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const html = fs.readFileSync('HomePad/Core/Dashboard/dashboard.html', 'utf8');
+const html = fs.readFileSync('PadDock/Core/Dashboard/dashboard.html', 'utf8');
 const cssOf = id => { const m = new RegExp(`(?:^|[\\n,]\\s*)(?::root, )?\\[data-skin="${id}"\\] \\{ ([^}]*)\\}`).exec(html.split('</style>')[0]); return m && Object.fromEntries([...m[1].matchAll(/(--)?([\w-]+): ([^;]+);/g)].map(x => [x[2], x[3].trim()])); };
 test('all selectable themes include the required tokens', () => {
   const skins = JSON.parse(html.match(/const skin of (\[.*?\])/)[1].replaceAll("'",'"'));

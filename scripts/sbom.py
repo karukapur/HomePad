@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 pins = json.loads(Path("Package.resolved").read_text())["pins"]
-lock = Path("HomePad.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+lock = Path("PadDock.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
 assert pins == json.loads(lock.read_text())["pins"], "Xcode and SwiftPM pins differ"
 components = []
 
@@ -29,9 +29,9 @@ add("homedroid", "122e8da16694f19eadca675f9478f63242351218", "GPL-3.0-only",
 add("Citadel", "ae8562f895de06ccb86fdb1cbb65fd99c8976e12", "MIT",
     "https://github.com/orlandos-nl/Citadel")
 for suffix in ["mlmodel", "hpmlx"]:
-    path = "HomePad/Core/Models/Linear." + suffix
+    path = "PadDock/Core/Models/Linear." + suffix
     add(path, sys.argv[1], "GPL-3.0-only", path=path)
 print(json.dumps(dict(bomFormat="CycloneDX", specVersion="1.5", version=1,
-                      metadata={"component": dict(type="application", name="HomePad",
+                      metadata={"component": dict(type="application", name="PadDock",
                                                   version=sys.argv[1])},
                       components=components), indent=2))

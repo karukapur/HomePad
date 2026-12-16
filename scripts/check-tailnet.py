@@ -1,4 +1,4 @@
-"""Read-only HTTPS test for one approved HomePad tailnet endpoint."""
+"""Read-only HTTPS test for one approved PadDock tailnet endpoint."""
 import argparse
 import base64
 import getpass
@@ -50,7 +50,7 @@ def check(host, port, context, password, grant=None, connect=None):
         raise RuntimeError("Unexpected dashboard")
     info = json.loads(request("/api/overview", 200))
     if info["status"]["ips"] != [host] or not all(info["catalogue"][k] for k in ("secure", "tunnel")):
-        raise RuntimeError("HomePad did not report a secure tunnel listener")
+        raise RuntimeError("PadDock did not report a secure tunnel listener")
     if grant:
         request("/api/v1/predict", 403, code="incorrect", payload="{}")
         data = request("/api/v1/predict", 200, code=grant, payload='{"inputs":{"x":7}}')

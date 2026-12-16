@@ -1,19 +1,19 @@
-# HomePad on an iPad
+# PadDock on an iPad
 
-**Short description** — Your old iPad. Your new home server. Open HomePad to share a test folder or check a local workload from a browser while the iPad stays awake.
+**Short description** — Your old iPad. Your new home server. Open PadDock to share a test folder or check a local workload from a browser while the iPad stays awake.
 
 **Technical description** — A SwiftUI control panel manages a foreground Swift service on stock iPadOS. FlyingFox serves an offline dashboard, Network.framework handles HTTPS and SwiftNIO SSH supports restricted commands and scoped SFTP. A local scalar model demonstrates Core ML. See [tested boundaries](COMPATIBILITY_MATRIX.md).
 
 ## Dark mode gallery
 
-[Overview](media/overview.png) · [System Monitor](media/monitor.png) · [Storage and Files](media/storage.png) · [Services](media/services.png) · [Web dashboard](media/catalogue.png)
+[System Monitor](media/monitor.png) · [Services](media/services.png) · [Web dashboard](media/catalogue.png)
 
-The [README gallery](../README.md#demo) uses new captures from the public source at `8a081dc`. The earlier screenshot archive remains excluded.
+The [README gallery](../README.md#demo) pairs native views from `8a081dc` with a fresh PadDock dashboard capture. The earlier screenshot archive remains excluded.
 
 - **iPad** — A separately signed review build on an 11-inch M1 iPad Pro selected the native screens in dark mode. The app sampled real process CPU and memory over five minutes while a local client requested status in bursts. The address shown is the standard loopback address on the device. Remote access requires [HTTPS](GUIDE.md#set-up-https).
 - **Browser** — Chrome on macOS opened the bundled dashboard against the public build’s loopback test server. The catalogue shows the available browser tools. This capture does not demonstrate a remote connection.
 
-The iPad images show the main pane of each original capture. Cropping removes the distorted sidebar and incomplete rows at the bottom. The browser capture is unchanged. No camera footage, personal files, sign-in data or historic dashboard artwork is included.
+The iPad images show the main pane of each original capture. Cropping removes the distorted sidebar and incomplete rows at the bottom. The catalogue was captured during the macOS file-sharing regression test. No camera footage, personal files, sign-in data or historic dashboard artwork is included.
 
 ### Record a one-minute live walkthrough
 
@@ -26,16 +26,16 @@ Use an empty demo identity, an isolated network and an approved HTTPS client wit
 
 ### FAQ
 
-**Can I close the app?** No. Server mode keeps the screen awake while HomePad is active. It does not grant background execution.
+**Can I close the app?** No. Server mode keeps the screen awake while PadDock is active. It does not grant background execution.
 
 **Does it replace a NAS?** Use disposable data. Storage and recovery depend on the app container and device keys.
 
 **Does it need the Mac?** Xcode needs macOS for building and signing. The installed server runs on the iPad until stopped or suspended. Free signing needs refresh within seven days.
 
-|Area|HomePad preview|[Pinned Homedroid](UPSTREAM_AUDIT.md)|
+|Area|PadDock preview|[Pinned Homedroid](UPSTREAM_AUDIT.md)|
 |---|---|---|
 |Runtime|SwiftUI foreground app|Android foreground service with process supervision|
 |Dashboard|Adapted shell, themes and capability-filtered catalogue|Original web dashboard and Android module catalogue|
 |Compute|Native services and optional fixed guest diagnostic|Android-specific native modules and Linux tooling|
 
-Suggested repository description is “A native-first, open-source personal server for iPadOS.” Suggested topics are ipad, ipados, swiftui, self-hosted, swift-nio, sftp, coreml. The [wordmark](media/wordmark.svg) identifies this source preview. See [branding](BRANDING.md) before using it for a launch.
+The [wordmark](media/wordmark.svg) identifies this source preview. See [branding](BRANDING.md) before using it for a launch.

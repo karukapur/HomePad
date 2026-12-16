@@ -8,7 +8,7 @@ git apply examples/clock.patch
 swift test --filter ServerTests.testLiveDashboard
 ```
 
-In HomePad/Core/Server.swift the route runs inside DashboardService.respond after the normal peer, Host, login, generation, method, body and query checks. The switch assigns data for the existing JSON serializer and no-store headers.
+In PadDock/Core/Server.swift the route runs inside DashboardService.respond after the normal peer, Host, login, generation, method, body and query checks. The switch assigns data for the existing JSON serializer and no-store headers.
 
 ```swift
 case "/api/clock":
@@ -22,7 +22,7 @@ Only the local test fixture needs loopback HTTP. Start HTTPS as in the [guide](G
 
 ## For an independent feature
 
-- Keep platform permission UI under HomePad/App. Use a bounded actor for native work. DashboardService owns observed state, start, expiry and stop. Validate a desired configuration, leave identical requests alone, stop only changed resources and reject stale async completions. Never show ready until the backend confirms.
+- Keep platform permission UI under PadDock/App. Use a bounded actor for native work. DashboardService owns observed state, start, expiry and stop. Validate a desired configuration, leave identical requests alone, stop only changed resources and reject stale async completions. Never show ready until the backend confirms.
 - Follow enableDatabase, grant, advanced and disable in Server.swift. Add a Feature and narrow HTTPS route under /api/v1 for sensitive work. Require exact peer, login, Origin and temporary local grant. Bound body, task count, runtime and output. Recheck after suspension. Revoke on expiry, stop, background or pressure. Never log input. See [API conventions](API_COMPATIBILITY.md).
 - Add truthful /api/services and overview fields. Integrate the native Page and Services rows. In Dashboard/dashboard.html use the existing polling path, textContent for remote values, accessible labels and disconnect cleanup. Never place credentials in URLs. Test unsupported builds, wrong codes, expiry and disconnect with XCTest and Node.
 - LinuxGuest and scripts/build-linux.sh are an optional isolated diagnostic. Keep the pinned interpreter outside the base target. No guest package, shell or socket service is available. Reusable lifecycle, authenticated networking, bounded storage, cancellation, license review and device evidence must precede any broader integration.

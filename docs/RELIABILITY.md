@@ -23,7 +23,7 @@ Use a disposable device and the [tester setup](TESTER.md). Start independent 24 
 3. During a separate fault run turn off Wi-Fi for 60 seconds mid-upload, reconnect, verify IP and trust, time recovery and manually restart if necessary. Confirm no partial file or revived grant. Try a conflicting site port, stop SSH during transfer, then restart only that service. Verify unrelated uptime and data. Lock and reopen separately. Verify grants are gone. Never count downtime as continuous uptime.
 4. Pass only with the full elapsed interval, no crash, unexplained restart, unexpected data change, unsolicited access, failed hash or unaccounted request failure. Compare warmed idle footprint to the final hour under the same load. Investigate sustained growth or more than 64 MiB increase with Instruments before approval. Record thermal throttling, charge loss, interruptions, recovery time and all missing samples. Reset the continuous clock after an unintended stop. Do not extrapolate the historical short host soak.
 
-## HomePad Test observer
+## PadDock Test observer
 
 Only builds 101 and 102 carry the revision, process-run nonce and process footprint readings in their authenticated status. Keep the approved Mac awake on AC power on the same LAN, with Python 3.10+ and the verified public certificate. The Mac observes only, and the server runs entirely on iPad. Finish TESTER.md first. Keep automatic time on both devices. The harness reads no Keychain data, performs no writes to the app, accepts no credentials on the command line and never sends Basic login to the separate site.
 

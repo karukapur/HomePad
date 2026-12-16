@@ -29,7 +29,7 @@ if (dist / "Package.resolved").read_bytes() != Path("Package.resolved").read_byt
 subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS"], cwd=dist, check=True)
 out = dist.parent / ("private-source-review-" + revision)
 out.mkdir(mode=0o700)
-sources = [archive(".", revision, "HomePad")]
+sources = [archive(".", revision, "PadDock")]
 for pin in json.loads(Path("Package.resolved").read_text())["pins"]:
     name = pin["identity"]
     repo = next(d for d in checkouts.iterdir() if d.name.lower() == name)

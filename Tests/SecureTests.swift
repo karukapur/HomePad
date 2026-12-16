@@ -1,6 +1,6 @@
 import CryptoKit
 import XCTest
-@testable import HomePadCore
+@testable import PadDockCore
 import Security
 
 final class SecureTests: XCTestCase {

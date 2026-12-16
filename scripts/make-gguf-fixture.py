@@ -6,7 +6,7 @@ import gguf
 import numpy as np
 
 writer = gguf.GGUFWriter(sys.argv[1], "llama")
-writer.add_name("HomePad test")
+writer.add_name("PadDock test")
 writer.add_context_length(512)
 writer.add_embedding_length(64)
 writer.add_block_count(1)

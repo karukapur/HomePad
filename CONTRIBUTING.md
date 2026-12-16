@@ -1,6 +1,6 @@
-# Contributing to HomePad
+# Contributing to PadDock
 
-Choose a task from the [issue guide](docs/ISSUES.md) or [open issues](https://github.com/karukapur/HomePad/issues). Comment on the issue before starting. Use [Discussions](https://github.com/karukapur/HomePad/discussions) for setup questions and design proposals. Open a pull request against `main` and link the issue.
+Choose a task from the [issue guide](docs/ISSUES.md) or [open issues](https://github.com/karukapur/PadDock/issues). Comment on the issue before starting. Use [Discussions](https://github.com/karukapur/PadDock/discussions) for setup questions and design proposals. Open a pull request against `main` and link the issue.
 
 Read the [architecture](docs/ARCHITECTURE.md) and [service tutorial](docs/SERVICE_DEVELOPMENT.md). Read the [code of conduct](CODE_OF_CONDUCT.md). Report security problems [privately](SECURITY.md).
 
@@ -11,7 +11,7 @@ sh scripts/test-https.sh
 node --test scripts/dashboard.test.cjs
 python3 scripts/test-tailnet-client.py
 python3 scripts/check-dependencies.py
-xcodebuild -project HomePad.xcodeproj -scheme HomePad -destination generic/platform=iOS -derivedDataPath .build/ipad CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project PadDock.xcodeproj -scheme PadDock -destination generic/platform=iOS -derivedDataPath .build/ipad CODE_SIGNING_ALLOWED=NO build
 git diff --check
 ```
 

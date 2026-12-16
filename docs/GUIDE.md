@@ -1,4 +1,4 @@
-# Run HomePad
+# Run PadDock
 
 [Install with Xcode](INSTALL.md#xcode-on-macos) first. Use an isolated private network and disposable files. Start with [HTTPS](#set-up-https), then [verify the dashboard](#verify-from-another-computer). Run all terminal commands from the repository root.
 
@@ -15,8 +15,8 @@ The native dashboard keeps a bounded history. Browser tests in Chrome used a loc
 ## Install on your iPad
 
 1. Connect and unlock the iPad, trust the Mac and pair in Xcode. Under Settings → Privacy & Security on the iPad, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device), restart and confirm.
-2. In Xcode settings add your Apple Account. Select the HomePad target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Rebuild and install in place within seven days.
-3. Select the HomePad scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
+2. In Xcode settings add your Apple Account. Select the PadDock target → Signing & Capabilities → Automatically manage signing. Select your Personal Team and set a unique bundle identifier. A [free Personal Team](https://developer.apple.com/support/compare-memberships/) supports testing on your own device. Rebuild and install in place within seven days.
+3. Select the PadDock scheme and your iPad as destination. Press Command-R. Allow Local Network if prompted. If the developer is untrusted, review Settings → General → VPN & Device Management on the iPad.
 4. After configuring HTTPS, hold the green Start server circle for five seconds. Release early to cancel. Enable Server mode to prevent automatic lock. Reveal the password, then hide it after login. Keep the app open.
 
 Security → Reveal password creates or reads a device-only random Keychain credential. Stop, then choose Generate new password to revoke a cached credential before restarting. Closing a tab alone cannot revoke it.
@@ -30,7 +30,7 @@ Only loopback test fixtures can select HTTP. Remote listeners require HTTPS. Nev
 ## Set up HTTPS
 
 1. Obtain a password-protected PKCS#12 file containing a unique server identity and private key, at most 64 KiB. Use an IP subject alternative name for the iPad's actual IPv4 address and serverAuth usage. Have the issuing CA trusted by the client. Transfer the file securely to local Files. Keep the passphrase separate. Never commit either. Use a leaf issued by a CA your client already trusts or explicitly validate a private test certificate out of band.
-2. Stop HomePad. Enter the PKCS#12 password and import the identity. Expand Dashboard access and enter the client’s exact IPv4. Start the server. Check the displayed IP and port, reveal the separate HTTPS password and sign in as admin. Stop if the browser reports a certificate error.
+2. Stop PadDock. Enter the PKCS#12 password and import the identity. Expand Dashboard access and enter the client’s exact IPv4. Start the server. Check the displayed IP and port, reveal the separate HTTPS password and sign in as admin. Stop if the browser reports a certificate error.
 3. Check that `curl -i https://IP:8800/api/status` returns 401 and `curl --user admin https://IP:8800/api/overview` prompts for the password then returns JSON. Substitute the actual endpoint. With a private CA add `--cacert /path/to/ca.pem`. A different peer must fail to connect. Never use insecure certificate bypasses.
 4. Open **Private services**. Each grant is independent, lasts up to 30 minutes and requires local approval. Stop the dashboard to revoke all. For reuse after relaunch, choose **Remember identity on this iPad** in Remote Access after import. Otherwise import again on each launch. Stop the listener and use **Forget saved identity** before replacing a saved certificate. Remembering a key does not enable automatic restoration or renew expired certificates. No services start at boot. Restoring the listener never restores service grants.
 
@@ -38,7 +38,7 @@ For a tailnet trial, connect both devices using the [official Tailscale app](htt
 
 ## Verify from another computer
 
-Open the exact URL displayed in HomePad in a private browser window. Log in as **admin**. Check uptime changes, toggle light and dark with the sun or moon in the header, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
+Open the exact URL displayed in PadDock in a private browser window. Log in as **admin**. Check uptime changes, toggle light and dark with the sun or moon in the header, open Server logs and confirm the dashboard-open event. To check the API without putting the password in shell history, run in zsh
 
 ```sh
 read 'url?Dashboard URL including https and port: '
@@ -56,7 +56,7 @@ Open **Remote Access** to set the port, client restriction, HTTPS identity and o
 
 Use **Services** to find a feature, open its controls or revoke access. A running grant means the feature can accept work. It does not establish that a client is connected. Restarting the dashboard closes grants. For file transfers up to 8 MiB, enable sharing in **Storage and Files** and open an item menu. Use **Databases** with an active grant to verify the schema, export a device-bound backup or restore it under the same name. Writes require a read-write grant.
 
-**System Monitor** shows HomePad process CPU as a fraction of all logical cores, sampled physical footprint and the HTTPS relay’s traffic. The default interval is five seconds. Change it under **Settings**. Session history is in memory and bounded to 1,920 samples. **Logs and Diagnostics** filters the last 80 events. **Server mode** keeps the display awake in the foreground and samples every 30 seconds. Return to management to restore Auto-Lock.
+**System Monitor** shows PadDock process CPU as a fraction of all logical cores, sampled physical footprint and the HTTPS relay’s traffic. The default interval is five seconds. Change it under **Settings**. Session history is in memory and bounded to 1,920 samples. **Logs and Diagnostics** filters the last 80 events. **Server mode** keeps the display awake in the foreground and samples every 30 seconds. Return to management to restore Auto-Lock.
 
 ## Confirming critical actions on iPad
 
@@ -64,7 +64,7 @@ Hold the circle continuously for five seconds. The ring and seconds show progres
 
 The ellipsis beside the label opens a confirmation dialog without a hold. VoiceOver announces this button by action name. With Full Keyboard Access, focus it and press Space, then choose the action or Cancel. Camera shutdown, load cancellation and automatic safety stops remain immediate.
 
-Reuse `CircularHoldButton` in HomePad/App with a title, SF Symbol name, semantic style and async action. Supply `isEnabled` for prerequisites and `isExecuting` for work shared with other controls. The default hold is five seconds. The interactive previews cover all three styles, disabled and busy states.
+Reuse `CircularHoldButton` in PadDock/App with a title, SF Symbol name, semantic style and async action. Supply `isEnabled` for prerequisites and `isExecuting` for work shared with other controls. The default hold is five seconds. The interactive previews cover all three styles, disabled and busy states.
 
 ## App catalogue
 
@@ -72,16 +72,16 @@ Open **App catalogue** in the dashboard. The default filter shows supported serv
 
 ## Personal NAS
 
-1. Start the dashboard. Under Personal NAS on the iPad, tap **Share HomePad Files** for writable private storage, or **Choose folder** to share a selected folder read-only. Only share local, non-sensitive test data. The browser can access all visible descendants.
+1. Start the dashboard. Under Personal NAS on the iPad, tap **Share PadDock Files** for writable private storage, or **Choose folder** to share a selected folder read-only. Only share local, non-sensitive test data. The browser can access all visible descendants.
 2. On your Mac refresh the dashboard, open **Files** and enter the separate 12-character code shown on the iPad. The dashboard login alone cannot access files.
-3. Try New folder, Upload, click a filename to download, then compare both copies. Hover over a row for rename and delete. Delete is permanent and folders must be empty. Files in private storage persist across launches but deleting HomePad removes them. Keep backups.
+3. Try New folder, Upload, click a filename to download, then compare both copies. Hover over a row for rename and delete. Delete is permanent and folders must be empty. Files in private storage persist across launches but deleting PadDock removes them. Keep backups.
 4. Disconnect clears the code in that tab. Use **Stop sharing** on iPad to revoke access for everyone. Sharing expires after 30 minutes, including active transfers. Start a new share to get another code.
 
 One upload at a time, 4 GiB per file, 256 MiB free-space reserve checked before upload, 5,000 entries per directory and 32 path components. No overwrite or resume. Hidden items, links and unsupported names are excluded. Selected folders must support local descriptor access. Cloud-only files and some providers may be unavailable. Disconnect external storage only after stopping sharing.
 
 ## Play music and video
 
-Share a folder on the iPad, then connect in **Files**. Select the play icon next to a nonempty MP4, WebM, MP3, M4A, WAV or OGG file. Selecting the filename still downloads it. Playback works for read-only shares too. Use the browser controls to seek. The browser must support the file’s codecs. HomePad streams the original bytes without transcoding.
+Share a folder on the iPad, then connect in **Files**. Select the play icon next to a nonempty MP4, WebM, MP3, M4A, WAV or OGG file. Selecting the filename still downloads it. Playback works for read-only shares too. Use the browser controls to seek. The browser must support the file’s codecs. PadDock streams the original bytes without transcoding.
 
 Only one player per client IP can request more data at a time, with up to eight client IPs per share. Closing the player releases its ticket when the iPad receives the close request. Stop sharing on the iPad to revoke all streams. A browser may still play bytes already buffered. Keep playback URLs private. Use only test media on isolated Wi-Fi.
 
@@ -93,13 +93,13 @@ Chrome on macOS verified catalogue search, launch links, disabled package entrie
 
 ## Host your first website
 
-1. Start HomePad and share **HomePad Files** in read/write mode. Connect in the dashboard’s **Files** tab with the temporary code.
+1. Start PadDock and share **PadDock Files** in read/write mode. Connect in the dashboard’s **Files** tab with the temporary code.
 2. In **Websites**, click **Upload site folder** and select [examples/hello-ipad](../examples/hello-ipad). Or open an existing NAS subfolder with an index.html and choose **Deploy folder**.
 3. Choose a lowercase site name and unused port from 8000 through 9999, excluding the dashboard port. Enable single-page routing only if a client-side router needs it. Click **Deploy copy**.
 4. Click **Start**, confirm access from the approved client and open the displayed URL. The example shows the iPad address and a sunrise illustration. Click Refresh in Websites for recent request logs.
-5. To update, stop that site, select Redeploy, supply the updated folder and deploy under the same name. Start it again. Other sites continue running. Remove deletes only the deployed copy. Each folder upload creates a new source folder in HomePad Files.
+5. To update, stop that site, select Redeploy, supply the updated folder and deploy under the same name. Start it again. Other sites continue running. Remove deletes only the deployed copy. Each folder upload creates a new source folder in PadDock Files.
 
-**The approved IP can read the HTTPS site without a login. Publish only public content.** Ending file sharing leaves running sites online. Use Stop all websites on the iPad or stop the dashboard to take them offline. Keep HomePad in the foreground. After a restart, saved sites are stopped.
+**The approved IP can read the HTTPS site without a login. Publish only public content.** Ending file sharing leaves running sites online. Use Stop all websites on the iPad or stop the dashboard to take them offline. Keep PadDock in the foreground. After a restart, saved sites are stopped.
 
 Publish the built output with index.html at the root. HTML, CSS, JS modules, JSON, common images, fonts, PDF, text, XML, web manifests, Wasm, MP3 and MP4 are supported. Unrecognized extensions, links and hidden entries are skipped. Maximum 12 sites, 256 MiB of assets and 2,000 entries per deployment. Allow room for both source and copy. No server-side scripts, package installation or public tunnels.
 
@@ -108,7 +108,7 @@ Publish the built output with index.html at the root. HTML, CSS, JS modules, JSO
 1. Start the dashboard on the iPad. Under Scripts tap **Allow scripts for 30 minutes**. Only enable this on isolated Wi-Fi with trusted devices.
 2. In the dashboard open **Scripts** and enter the separate script code. Run the sample uptime command.
 3. Choose **Command** for one of `date`, `uptime`, `df -h`, `uname`, `echo TEXT` or `help`. These are iPad equivalents. Uptime measures the dashboard. Pipes, redirection and shell expansion are unavailable.
-4. Choose a repeat interval and **Start schedule** to run immediately and every 1, 5 or 15 minutes. One job can run at a time. **Stop schedule** cancels it. Disconnecting the browser leaves the schedule running. **Turn off scripts** on iPad revokes access and clears the last ten results. Backgrounding HomePad, stopping the server or reaching 30 minutes also ends access.
+4. Choose a repeat interval and **Start schedule** to run immediately and every 1, 5 or 15 minutes. One job can run at a time. **Stop schedule** cancels it. Disconnecting the browser leaves the schedule running. **Turn off scripts** on iPad revokes access and clears the last ten results. Backgrounding PadDock, stopping the server or reaching 30 minutes also ends access.
 
 Only the six built-in utilities are enabled. This source preview excludes MicroPython. See the [runtime exclusion](LICENSING.md#excluded-runtime) for details.
 
@@ -116,7 +116,7 @@ Only the six built-in utilities are enabled. This source preview excludes MicroP
 
 Live camera appears first. Enter the 16-character camera code and tap **View live**. The preview replaces the entry form. **Disconnect** clears the local preview and code. **Stop camera** revokes sharing on the iPad. Use the header sun or moon to switch appearance, or open the navigation menu and choose **Theme** for all 15 palettes.
 
-Keep HomePad in the foreground. Enable services only with trusted clients.
+Keep PadDock in the foreground. Enable services only with trusted clients.
 
 To repeat the advanced host checks install OpenSSL 3 or later, then run `sh scripts/test-https.sh` and `node --test scripts/dashboard.test.cjs`. The shell script creates a temporary loopback certificate for curl and the worker test. Plain `swift test` skips that integration case. Use `python3 scripts/check-dependencies.py` to check public component pins against OSV.
 
@@ -125,13 +125,13 @@ To repeat the advanced host checks install OpenSSL 3 or later, then run `sh scri
 * **SQLite** — Choose `notes` on the iPad, turn off read-only and approve. In the browser enter its code. Run Create database once, Save record with a key and value, then Browse with a blank key. Export an encrypted backup, change the record, select Restore backup and choose the exported file. Check the original value. Reopen with a read-only grant and verify changes are unavailable. Backups need this device's Keychain key and the same database name.
 * **Local AI** — Load the linear regression demo on iPad. Enter its code, select Model details and predict with `{"x":7}`. Expect y near 15. Unload and verify the old grant fails. A trusted single-file .mlmodel up to 16 MiB with scalar Double inputs and outputs may also be selected. CPU only and all compute units are preferences.
 * **Camera** — Set orientation and choose camera, resolution and JPEG rate. Optionally enable local face count. Tap Share live camera and grant iPadOS permission. Check the visible red stop button. Enter the camera code and select View live in the browser. Try a wrong code first. Stop locally and verify frames cease. Test denial and interruption separately. No audio or recording. Viewers can save frames.
-* **SSH and SFTP** — Use `ssh-keygen -t ed25519 -f ~/.ssh/homepad-test` with an unused path. Paste only the .pub line on the iPad, choose a port such as 2222, enable commands and/or SFTP and authorize. From the approved client use `ssh -o IdentitiesOnly=yes -i ~/.ssh/homepad-test -p 2222 homepad@IP help`. Compare the SHA256 host fingerprint to the iPad before accepting. Only the six built-in utilities are supported. For SFTP enable writes to test `sftp -o IdentitiesOnly=yes -i ~/.ssh/homepad-test -P 2222 homepad@IP`. Try mkdir, put, ls, rename, get, rm and rmdir. Upload a new name under 4 MiB. Repeat in read-only mode. Revoke locally and confirm a new connection fails.
+* **SSH and SFTP** — Use `ssh-keygen -t ed25519 -f ~/.ssh/paddock-test` with an unused path. Paste only the .pub line on the iPad, choose a port such as 2222, enable commands and/or SFTP and authorize. From the approved client use `ssh -o IdentitiesOnly=yes -i ~/.ssh/paddock-test -p 2222 homepad@IP help`. Compare the SHA256 host fingerprint to the iPad before accepting. Only the six built-in utilities are supported. For SFTP enable writes to test `sftp -o IdentitiesOnly=yes -i ~/.ssh/paddock-test -P 2222 homepad@IP`. Try mkdir, put, ls, rename, get, rm and rmdir. Upload a new name under 4 MiB. Repeat in read-only mode. Revoke locally and confirm a new connection fails.
 * **Cluster** — Use separate identities on two iPads. On the worker approve the coordinator’s IP. On the coordinator approve the browser IP. Start both HTTPS listeners. Load the demo on the worker and enable worker access. Enter its IP, port, displayed certificate SHA-256 and temporary worker code directly on the coordinator. Verify and connect. Enter the new coordinator code in the browser’s Cluster panel. Check device and model, then run the sample input. Revoke on the worker and verify a new job fails. Remove on the coordinator. To exercise scheduling add up to four distinct workers with the same model. Re-enter the rotated coordinator code after each addition. Repeated requests cycle through the approved addresses. A failed attempt returns 502 without automatic replay.
 
 See [API](API_COMPATIBILITY.md), [security](SECURITY_ARCHITECTURE.md), [risks](THREAT_MODEL.md), [measurements](BENCHMARKS.md) and [implementation status](IMPLEMENTATION_STATUS.md).
 
 ## Verify the tailnet from a separate connection
 
-Install [Tailscale on iPad](https://tailscale.com/docs/install/ios) and [Tailscale on Android](https://tailscale.com/docs/install/android). Sign into the same tailnet and allow each VPN. Leave the iPad on Wi-Fi and turn Android Wi-Fi and tethering off. Verify Android has working cellular data and can reach the iPad in Tailscale. Keep HomePad foregrounded. In HTTPS mode select **VPN address only** and verify the candidate matches Tailscale on the iPad. Use a trusted PKCS#12 identity whose IP SAN covers this candidate, and approve only the Android Tailscale IPv4 address. Start the dashboard and the scalar linear demo. Use the displayed HTTPS URL in Android’s browser. Verify trust before signing in, run the demo and revoke it locally. Check that the old grant no longer works.
+Install [Tailscale on iPad](https://tailscale.com/docs/install/ios) and [Tailscale on Android](https://tailscale.com/docs/install/android). Sign into the same tailnet and allow each VPN. Leave the iPad on Wi-Fi and turn Android Wi-Fi and tethering off. Verify Android has working cellular data and can reach the iPad in Tailscale. Keep PadDock foregrounded. In HTTPS mode select **VPN address only** and verify the candidate matches Tailscale on the iPad. Use a trusted PKCS#12 identity whose IP SAN covers this candidate, and approve only the Android Tailscale IPv4 address. Start the dashboard and the scalar linear demo. Use the displayed HTTPS URL in Android’s browser. Verify trust before signing in, run the demo and revoke it locally. Check that the old grant no longer works.
 
 On a remote client with Python 3, the read-only equivalent is `python3 scripts/check-tailnet.py IP --port 8800 --ca /path/to/public-ca.pem --demo`. Substitute the iPad Tailscale IP. The script prompts for the admin password and optional grant privately. It checks default denial, dashboard HTML, reported tunnel address, wrong grant rejection and demo output. It cannot determine whether the client is using cellular data. Record that separately. No public port forwarding is needed. Run the [private service tests](#test-each-service) on the approved endpoint. Keep static website hosting on the isolated LAN.

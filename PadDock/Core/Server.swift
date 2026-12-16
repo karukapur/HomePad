@@ -90,7 +90,7 @@ public struct Listener: Equatable {
     }
     @Published public private(set) var guestState = LinuxGuest.available ? "Idle" : ""
     public func runGuestCheck() async {
-        #if canImport(HomePadLinux) && os(iOS) && !targetEnvironment(simulator)
+        #if canImport(PadDockLinux) && os(iOS) && !targetEnvironment(simulator)
         guard active?.secure == true, guestState == "Idle",
               ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
         guestState = "Running"

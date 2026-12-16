@@ -1,6 +1,6 @@
 import SwiftUI
 import Charts
-import HomePadCore
+import PadDockCore
 
 func bytes(_ n: Int?) -> String {
     n.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "Unavailable"
@@ -166,7 +166,7 @@ struct Resources: View {
         }
         DiskView(monitor: monitor)
         if !summary {
-            Section("HomePad process") {
+            Section("PadDock process") {
                 LabeledContent("Peak sampled footprint", value: bytes(monitor.history.peak.map(Int.init)))
                 LabeledContent("Estimated app headroom", value: bytes(last?.process.headroom))
                 LabeledContent("Physical memory", value: bytes(Int(ProcessInfo.processInfo.physicalMemory)))

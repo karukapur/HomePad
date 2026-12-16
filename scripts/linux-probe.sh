@@ -15,14 +15,14 @@ _start:
  mov x0, #0
  mov x8, #93
  svc #0
-msg: .ascii "HomePad\n"
+msg: .ascii "PadDock\n"
 ASM
 # A single read/execute ELF segment for this fixed 8-instruction test.
 python3 - "$root" <<'PY'
 import pathlib, struct, sys
 root = pathlib.Path(sys.argv[1])
 obj = (root / 'probe.o').read_bytes()
-offset = obj.index(b'HomePad\n')
+offset = obj.index(b'PadDock\n')
 code = obj[offset-32:offset+8]
 header = struct.pack('<16sHHIQQQIHHHHHH', b'\x7fELF\2\1\1', 2,183,1,0x400078,64,0,0,64,56,1,0,0,0)
 segment = struct.pack('<IIQQQQQQ', 1,5,0,0x400000,0x400000,160,160,65536)
@@ -30,5 +30,5 @@ segment = struct.pack('<IIQQQQQQ', 1,5,0,0x400000,0x400000,160,160,65536)
 PY
 chmod 755 "$root/probe"
 output=$("$1" -r "$root" /probe)
-test "$output" = HomePad
+test "$output" = PadDock
 echo "$output"

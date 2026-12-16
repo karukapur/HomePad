@@ -1,5 +1,5 @@
 import XCTest
-@testable import HomePadCore
+@testable import PadDockCore
 
 final class WebsiteTests: XCTestCase {
     @MainActor func testIndependentSites() async throws {

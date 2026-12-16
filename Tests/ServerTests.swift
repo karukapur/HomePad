@@ -1,5 +1,5 @@
 import XCTest
-import HomePadCore
+import PadDockCore
 
 final class ServerTests: XCTestCase {
     func testBindingPolicy() {

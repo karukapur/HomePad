@@ -115,7 +115,7 @@ const fs = require('node:fs');
       await page.click('[data-tab="deploys"]');
       await page.waitForSelector('#siteForm:not([inert]) #pickSite');
       await page.setInputFiles('#siteFolder',folder);
-      await page.getByText(/Uploaded to HomePad Files/).waitFor();
+      await page.getByText(/Uploaded to PadDock Files/).waitFor();
       await page.fill('#siteName','browser-demo');
       await page.fill('#sitePort',String(8100+Math.floor(Math.random()*400)));
       await page.click('#publishSite');

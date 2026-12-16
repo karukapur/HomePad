@@ -5,8 +5,8 @@ root = Path(__file__).resolve().parents[1]
 (root / ".build").mkdir(exist_ok=True)
 stage = Path(tempfile.mkdtemp(dir=root / ".build", prefix="review-"))
 subprocess.run(["tar", "-xf", "-", "-C", stage], check=True, input=subprocess.check_output(
-    ["git", "archive", "HEAD", "HomePad", "HomePad.xcodeproj", "Package.swift", "Package.resolved"], cwd=root))
-core = stage / "HomePad/Core/Inference.swift"
+    ["git", "archive", "HEAD", "PadDock", "PadDock.xcodeproj", "Package.swift", "Package.resolved"], cwd=root))
+core = stage / "PadDock/Core/Inference.swift"
 with core.open("a") as f:
     f.write(r'''
 public enum ReviewWork {
@@ -33,7 +33,7 @@ public enum ReviewWork {
     }
 }
 ''')
-app = stage / "HomePad/App/HomePad.swift"
+app = stage / "PadDock/App/PadDock.swift"
 source = app.read_text()
 i = source.index("        .preferredColorScheme")
 j = source.index("        .onChange(of: client)", i)

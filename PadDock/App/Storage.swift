@@ -1,6 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
-import HomePadCore
+import PadDockCore
 
 private struct Export: FileDocument {
     static let readableContentTypes: [UTType] = [.data]
@@ -172,7 +172,7 @@ struct ManagedStorage: View {
     @State private var refresh = 0
     @State private var failed = false
     var body: some View {
-        Section(databasesOnly ? "Encrypted databases" : "HomePad data · logical sizes") {
+        Section(databasesOnly ? "Encrypted databases" : "PadDock data · logical sizes") {
             if let results {
                 if results.isEmpty { Text("No databases found") }
                 ForEach(results.keys.sorted(), id: \.self) { name in LabeledContent(name, value: bytes(results[name])) }

@@ -1,4 +1,6 @@
-# HomePad private preview lab · 0.1.0-alpha.1
+# PadDock private preview lab · 0.1.0-alpha.1
+
+These checks refer to the original private HomePad Test pair only. Current builds use PadDock Test and different artifact names. Never substitute a new build for the pinned pair.
 
 **Only install HomePad Test.** The existing iPad may be used if the following checks pass. Keep the original app installed. Back up important data first. Encrypted records depend on their original Keychain key. Never uninstall, deactivate or re-sign the working app. If its Apple Account is also used for Xcode signing, use a separate test signing account you control to avoid certificate revocation. Stop at any certificate revocation, app replacement, capacity or entitlement conflict. If isolation is uncertain, use a spare device.
 

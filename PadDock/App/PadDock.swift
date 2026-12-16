@@ -1,9 +1,9 @@
 import SwiftUI
 import AVFoundation
-import HomePadCore
+import PadDockCore
 import UniformTypeIdentifiers
 
-@main struct HomePad: App {
+@main struct PadDock: App {
     @StateObject private var service = DashboardService()
     var body: some Scene { WindowGroup { ControlPanel(service: service, scripts: service.scripts) } }
 }
@@ -47,7 +47,7 @@ struct ControlPanel: View {
         do {
             try service.enableFiles(folder: folder)
             writable = folder == nil
-            shareLabel = folder.map { $0.lastPathComponent + " · Read only" } ?? "HomePad Files · Read and write"
+            shareLabel = folder.map { $0.lastPathComponent + " · Read only" } ?? "PadDock Files · Read and write"
             showCode = true
             message = ""
         } catch { message = "Could not share that folder. Try an available local folder." }
@@ -312,11 +312,11 @@ struct ControlPanel: View {
                     if showCode && phase == .active {
                         Text(code).font(.title2.monospaced()).textSelection(.enabled)
                     }
-                    Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when HomePad leaves the foreground.")
+                    Text("Enter this code in Files on the dashboard. Sharing stops after 30 minutes or when PadDock leaves the foreground.")
                     Button("Stop sharing", role: .destructive) { Task { await service.disableFiles() } }
                 } else {
                     Text("Anyone with the code and login can access the shared folder.")
-                    Button("Share HomePad Files · Read and write") { share() }
+                    Button("Share PadDock Files · Read and write") { share() }
                     Button("Choose folder · Read only") { choosing = true }
                 }
             }
@@ -325,7 +325,7 @@ struct ControlPanel: View {
             }
             Section("Websites") {
                 LabeledContent("Running sites", value: String(service.runningSites))
-                Text("Use Share HomePad Files to manage sites from the dashboard. Running sites are visible to the approved HTTPS client without a password, even after file sharing ends.")
+                Text("Use Share PadDock Files to manage sites from the dashboard. Running sites are visible to the approved HTTPS client without a password, even after file sharing ends.")
                 Button("Stop all websites", role: .destructive) { Task { await service.stopWebsites() } }
                     .disabled(service.runningSites == 0)
             }
@@ -342,7 +342,7 @@ struct ControlPanel: View {
         }
         switch page {
         case .overview:
-            Section(UIDevice.current.name + " · HomePad " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")) {
+            Section(UIDevice.current.name + " · PadDock " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")) {
                 serverActions
             }
             Resources(monitor: monitor, server: service, path: wifi.connection, summary: true,
@@ -374,7 +374,7 @@ struct ControlPanel: View {
                     Text(service.guestState)
                     if service.guestState == "Idle" {
                         Button("Run fixed Linux guest once") { Task { await service.runGuestCheck() } }
-                        Text("Checks Linux uname and PID 1. No shell or network. Relaunch HomePad to repeat.")
+                        Text("Checks Linux uname and PID 1. No shell or network. Relaunch PadDock to repeat.")
                     }
                 }
             }
@@ -410,7 +410,7 @@ struct ControlPanel: View {
             Picker("Sample every", selection: $interval) {
                 ForEach([2, 5, 10, 30], id: \.self) { Text("\($0) seconds") }
             }
-            Text("HomePad runs in the foreground. Server mode keeps the display awake while serving.")
+            Text("PadDock runs in the foreground. Server mode keeps the display awake while serving.")
             Button("Connection and restoration settings") { selection = .remote }
             Button("Browser credentials") { selection = .security }
         }
@@ -441,7 +441,7 @@ struct ControlPanel: View {
                         }
                     }
                 }
-            }.navigationTitle("HomePad")
+            }.navigationTitle("PadDock")
         } detail: {
             if page == .logs {
                 LogViewer(server: service, source: $logSource).navigationTitle(page.rawValue)
@@ -487,12 +487,12 @@ struct ControlPanel: View {
             if CommandLine.arguments.contains("--check-native-services") {
                 do {
                     try Credentials.checkStorage()
-                    print("HomePad Keychain accessibility, rotation and deletion passed")
+                    print("PadDock Keychain accessibility, rotation and deletion passed")
                     message = try await DeviceChecks.run()
-                    print("HomePad checks · " + message)
+                    print("PadDock checks · " + message)
                 } catch {
                     message = "Native service checks failed"
-                    print("HomePad checks failed · " + String(describing: type(of: error)))
+                    print("PadDock checks failed · " + String(describing: type(of: error)))
                 }
             }
         }
@@ -549,7 +549,7 @@ private struct ScriptControls: View {
                 if reveal && phase == .active {
                     Text(code).font(.title2.monospaced()).textSelection(.enabled)
                 }
-                Text("Enter this code in Scripts on the dashboard. Leaving HomePad stops runs and clears history.")
+                Text("Enter this code in Scripts on the dashboard. Leaving PadDock stops runs and clears history.")
                 if scripts.running || scripts.interval > 0 {
                     Button("Stop run and schedule") { scripts.stop() }
                 }
@@ -740,7 +740,7 @@ private struct SSHControls: View {
                 Toggle("Share private SFTP storage", isOn: $files)
                 if files {
                     Toggle("Allow uploads, rename and delete", isOn: $writable)
-                    Text("Separate from HomePad Files. Upload new files up to 4 MiB each. Changes persist.")
+                    Text("Separate from PadDock Files. Upload new files up to 4 MiB each. Changes persist.")
                 }
                 TextField("Port", text: $port).keyboardType(.numberPad)
                 TextField("ssh-ed25519 …", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()

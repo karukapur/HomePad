@@ -8,4 +8,4 @@ let table = DataFrame(columns: [
     Column(name: "y", contents: x.map { $0 * 2 + 1 }).eraseToAnyColumn()
 ])
 let model = try MLLinearRegressor(trainingData: table, targetColumn: "y")
-try model.write(to: URL(fileURLWithPath: "HomePad/Core/Models/Linear.mlmodel"))
+try model.write(to: URL(fileURLWithPath: "PadDock/Core/Models/Linear.mlmodel"))

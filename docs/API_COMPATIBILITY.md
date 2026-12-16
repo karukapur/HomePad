@@ -14,7 +14,7 @@ Homedroid's login, bearer tokens, settings writes, modules, Android build jobs, 
 
 ## Personal NAS extension
 
-Basic authentication remains mandatory. Under /api/files/ send X-HomePad-Key with the case-sensitive code from the iPad on every request except download. POST and PUT also require Origin matching the exact dashboard URL without a trailing slash. No CORS. Encode each query value with encodeURIComponent. Paths are relative, using / between components.
+The [rename](BRANDING.md) preserves all existing header names and the authentication realm. Basic authentication remains mandatory. Under /api/files/ send X-HomePad-Key with the case-sensitive code from the iPad on every request except download. POST and PUT also require Origin matching the exact dashboard URL without a trailing slash. No CORS. Encode each query value with encodeURIComponent. Paths are relative, using / between components.
 
 |Route|Meaning|
 |---|---|
@@ -30,7 +30,7 @@ Changes return 204. Disabled sharing returns 423. Invalid permissions return 403
 
 ## Static deployments
 
-Dashboard GET /api/deploys returns the id, port, spa flag, state, asset count, bytes and latest 40 in-memory events for each site. This reuses the Homedroid listing path with a reduced schema. All mutations require Basic, a writable HomePad Files code in X-HomePad-Key and an exact dashboard Origin. Send POST without a body. Encode each parameter with encodeURIComponent.
+Dashboard GET /api/deploys returns the id, port, spa flag, state, asset count, bytes and latest 40 in-memory events for each site. This reuses the Homedroid listing path with a reduced schema. All mutations require Basic, a writable PadDock Files code in X-HomePad-Key and an exact dashboard Origin. Send POST without a body. Encode each parameter with encodeURIComponent.
 
 |Endpoint|Effect|
 |---|---|

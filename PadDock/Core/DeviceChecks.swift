@@ -42,9 +42,9 @@ public enum DeviceChecks {
         let input = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 320, height: 240))
         let frame = try CameraFrame.encode(input, detect: true, context: CIContext())
         guard frame.faces == 0, CIImage(data: frame.jpeg)?.extent == input.extent else { throw URLError(.cannotDecodeContentData) }
-        #if canImport(HomePadLinux) && os(iOS) && !targetEnvironment(simulator)
-        print("HomePad Linux", await LinuxGuest.run())
-        print("HomePad Linux", await LinuxGuest.run())
+        #if canImport(PadDockLinux) && os(iOS) && !targetEnvironment(simulator)
+        print("PadDock Linux", await LinuxGuest.run())
+        print("PadDock Linux", await LinuxGuest.run())
         #endif
         #if canImport(MLX)
         guard let demo = Bundle.module.url(forResource: "Linear", withExtension: "hpmlx", subdirectory: "Models") else { throw Inference.Failure.unavailable }
@@ -53,7 +53,7 @@ public enum DeviceChecks {
             let data = try await network.run(Data(#"{"inputs":{"x":-7}}"#.utf8))
             guard let response = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let outputs = response["outputs"] as? [String: Double], outputs["y"] == -13 else { throw Inference.Failure.unavailable }
-            print("HomePad MLX passed CPU only", cpu)
+            print("PadDock MLX passed CPU only", cpu)
         }
         #endif
         #if canImport(llama)
@@ -65,7 +65,7 @@ public enum DeviceChecks {
                 let engine = try GGUF(url: url, digest: digest, cpu: cpu, context: 512)
                 let output = try await engine.generate(input) { _ in }
                 guard output.generated == 8 else { throw Inference.Failure.unavailable }
-                print("HomePad GGUF CPU only", cpu, "tokens", output.generated, "seconds", output.duration)
+                print("PadDock GGUF CPU only", cpu, "tokens", output.generated, "seconds", output.duration)
             }
         }
         #endif

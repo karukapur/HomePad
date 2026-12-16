@@ -1,4 +1,4 @@
-# HomePad source developer preview · release gates · December 15, 2026
+# PadDock source developer preview · release gates · December 15, 2026
 
 |Gate|Decision|Scope and evidence|
 |---|---|---|
@@ -18,8 +18,8 @@ Unsigned QA revision 874767019dc23b242099bb545d4bb71ef724a2c4 passed the base an
 The private Test pair differs in CFBundleVersion only. Same executable and other files in both archives. It verifies packaging inputs and supports a same-code upgrade rehearsal. It does not establish isolation or persistence on a re-signed device. Do not install the base archive on the working iPad.
 ## Identity screen
 
-An existing [homelab dashboard](https://github.com/finish06/homepad) also uses the name and gethomepad.dev. A [property management app](https://apps.apple.com/fr/app/homepad-app/id6443623665) and [homepad.com](https://www.homepad.com/en/company/about) are in use. A [Swiss mark index entry 631938](https://www.markenmeldungen.ch/marke.cfm?id=631938&marke=homepad) merits official status and class review. Apple's [HomePod trademark](https://www.apple.com/legal/intellectual-property/trademark/appletmlist.html) is close in sound and spelling. Do not imply affiliation. Domain availability, priority and legal clearance remain unresolved. Check official registries in target markets and decide on a name before promotion. No rename or domain registration performed.
+See the [PadDock name screen and retained identifiers](BRANDING.md). Brand clearance remains open.
 
 ## Source prerelease
 
-Use the [HomePad tag](https://github.com/karukapur/HomePad/releases/tag/v0.1.0-alpha.1) and [Xcode instructions](INSTALL.md). GitHub generates the source archives from the tag. Private QA archives, signing material and compiled apps are excluded. Retain the filtered history when contributing.
+Use the [original source tag](https://github.com/karukapur/PadDock/releases/tag/v0.1.0-alpha.1) and [Xcode instructions](INSTALL.md). GitHub generates the source archives from the tag. Private QA archives, signing material and compiled apps are excluded. Retain the filtered history when contributing.

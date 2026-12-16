@@ -13,7 +13,7 @@ final class WebKitTests: XCTestCase {
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let page = WKWebView(frame: CGRect(x: 0, y: 0, width: 820, height: 1024), configuration: config)
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("HomePad/Core/Dashboard/dashboard.html")
+            .appendingPathComponent("PadDock/Core/Dashboard/dashboard.html")
         page.loadHTMLString(try String(contentsOf: url, encoding: .utf8),
                             baseURL: URL(string: "https://127.0.0.1:8800/"))
         for _ in 0..<100 {

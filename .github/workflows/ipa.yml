@@ -1,4 +1,4 @@
-name: HomePad unsigned IPA
+name: PadDock unsigned IPA
 on:
   workflow_dispatch:
 permissions:
@@ -18,12 +18,12 @@ jobs:
       - run: bash scripts/package-ipa.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: HomePad-unsigned
+          name: PadDock-unsigned
           path: |
-            .build/distribution/HomePad.ipa
-            .build/distribution/HomePad.ipa.sha256
+            .build/distribution/PadDock.ipa
+            .build/distribution/PadDock.ipa.sha256
             .build/distribution/revision.txt
-            .build/distribution/HomePad.cdx.json
+            .build/distribution/PadDock.cdx.json
             .build/distribution/SHA256SUMS
             .build/distribution/LICENSE
             .build/distribution/Package.resolved
